@@ -2,6 +2,14 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![Photos saved in folders, with names you can read](images/06-attachments.png)
+
+*Photos saved in folders, with names you can read. Real output from the practice server.*
+
+![The same photo in File Explorer](images/06-photos-explorer.png)
+
+*The result on disk: a folder for each device, and a file named by household, visit date and question.*
+
 Photos, audio recordings, signatures and other files are not part of the data download. The data holds only their names. `ctoapi attachments` fetches the files for the submissions you have in memory.
 
 ```stata

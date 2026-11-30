@@ -2,6 +2,10 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![Users, and what a role is allowed to do](images/10-users-and-roles.png)
+
+*Users, and what a role is allowed to do. Real output from the practice server.*
+
 These commands need a role on the server that is allowed to manage users. Some features (workflow profiles, AI) need a SurveyCTO plan that includes them; if yours does not, the server says so and `ctoapi` passes the message on.
 
 ## Look around

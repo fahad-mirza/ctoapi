@@ -1,5 +1,10 @@
 # ctoapi: SurveyCTO in Stata
 
+[![Latest release](https://img.shields.io/github/v/release/fahad-mirza/ctoapi?label=version)](https://github.com/fahad-mirza/ctoapi/releases)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-green)](LICENSE)
+![Stata 17 or newer](https://img.shields.io/badge/Stata-17%20or%20newer-1a5f91)
+![Covers all 53 API operations](https://img.shields.io/badge/SurveyCTO%20API-all%2053%20operations-orange)
+
 **In one sentence:** `ctoapi` lets you fetch and manage your survey data from inside Stata, with one short command per job.
 
 - **SurveyCTO** is a service that research and survey teams use to collect answers on phones and tablets. The answers are stored on SurveyCTO's computers (your "server").
@@ -7,6 +12,23 @@
 - **ctoapi** connects the two. Without it, you download files from a website by hand, every day, and then clean them up. With it, Stata does that for you, the same way every time.
 
 You do not need to know any programming beyond basic Stata.
+
+![The daily fieldwork check](docs/images/03-monitoring.png)
+
+*One command each morning: new interviews added to your file, variables labelled, and a summary of the fieldwork.*
+
+<table>
+<tr>
+<td width="33%"><a href="docs/06-attachments.md"><img src="docs/images/06-attachments.png" alt="Photos with readable names"></a></td>
+<td width="33%"><a href="docs/07-quality.md"><img src="docs/images/07-paradata.png" alt="Time spent on each question"></a></td>
+<td width="33%"><a href="docs/04-labels-and-forms.md"><img src="docs/images/04-labels-describe.png" alt="Labelled variables"></a></td>
+</tr>
+<tr>
+<td align="center"><b>Photos you can find</b><br>saved in folders, named by household and date</td>
+<td align="center"><b>Rushed questions</b><br>seconds spent on each question, by interviewer</td>
+<td align="center"><b>Labelled data</b><br>question text on every variable</td>
+</tr>
+</table>
 
 ## It covers the whole of SurveyCTO's API
 
@@ -159,6 +181,8 @@ Things the others do that `ctoapi` does not: `ctoclient` can fetch a printable c
 `help ctoapi` has a section called "Data security" with the details, including what `ctoapi` cannot protect for you.
 
 ## For careful users and developers
+
+The pictures on these pages show real output from the practice server. They are drawn from a Stata log, so the text is exactly what Stata printed; only the colours and the frame are added.
 
 ### What has been tested
 

@@ -2,6 +2,10 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![One command downloads a form and prints this summary](images/02-download.png)
+
+*One command downloads a form and prints this summary. Real output from the practice server.*
+
 A submission is one completed questionnaire: one row of your data.
 
 ```stata

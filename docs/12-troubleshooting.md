@@ -2,6 +2,10 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![Checking that your copy is the published one](images/12-version.png)
+
+*Checking that your copy is the published one. Real output from the practice server.*
+
 `ctoapi` shows SurveyCTO's own message whenever the server refuses something, with a plain explanation in front. This page lists what you are most likely to meet.
 
 ## Messages while it works (nothing is wrong)

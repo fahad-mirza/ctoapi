@@ -8,6 +8,8 @@ The newest version is first.
 - The first line of the fieldwork summary now reads "3 new; target 5: 60.0%" (the two parts used to run together).
 - 1.4.11 was an unpublished step towards this (household only).
 
+- **Documentation only, 30 November 2026 (the package files are unchanged):** pictures of real output added to the README and to guides 1 to 10 and 12, and badges under the README title.
+
 ## 1.4.10 (first public release)
 
 - `ctoapi version` now finds the fingerprint list after `net install`. Stata keeps jar files in a folder of their own, away from the list, so 1.4.9 looked in the wrong place and only said "compare with the release page". Nothing else changed.

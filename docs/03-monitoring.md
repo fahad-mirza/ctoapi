@@ -2,6 +2,10 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![The daily fieldwork check, from one command](images/03-monitoring.png)
+
+*The daily fieldwork check, from one command. Real output from the practice server.*
+
 While a survey is running you want one file that is always up to date, and a quick picture each morning of how fieldwork is going.
 
 ## One command a day

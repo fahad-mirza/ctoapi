@@ -2,6 +2,18 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![Variables labelled with their question text](images/04-labels-describe.png)
+
+*Variables labelled with their question text. Real output from the practice server.*
+
+![The questionnaire, summarised](images/04-form-summary.png)
+
+*The questionnaire, summarised. Real output from the practice server.*
+
+![The codebook in Stata's Data Browser](images/04-codebook-browse.png)
+
+*The codebook in the Data Browser, after `ctoapi form household, clear`: each question with its type, its text, its skip rule and the questions it depends on.*
+
 SurveyCTO data arrives with variable names such as `age` and `main_crop`, but without the question text. `ctoapi` can read the questionnaire (the form definition, an Excel file in SurveyCTO's format) and use it to label your data.
 
 ## Label the data as it is downloaded

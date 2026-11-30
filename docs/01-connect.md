@@ -2,6 +2,10 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+![Logging in to the practice server](images/01-connect.png)
+
+*Logging in to the practice server. Real output from the practice server.*
+
 Before any other command, tell `ctoapi` which server to use and who you are. There are three ways. All three end in the same connection.
 
 | Way | Use it when | Any password works? |
@@ -44,7 +48,9 @@ Connected to myserver.surveycto.com as me@example.org (2 forms visible)
 ctoapi login
 ```
 
-![The login window](images/login-window.png)
+![The login window on Windows](images/01-login-window.png)
+
+*The login window on Windows. The folder shown in the File box has been replaced with a made-up one.*
 
 Type the server, your username and your password (shown as dots), and press OK. Tick the box to save a credentials file: after a successful login `ctoapi` writes the file for you and prints the command to use from then on.
 
