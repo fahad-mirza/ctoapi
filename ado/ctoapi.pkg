@@ -1,0 +1,73 @@
+v 3
+d 'CTOAPI': the full SurveyCTO REST API (Server API v1 and v2) from Stata
+d
+d ctoapi downloads SurveyCTO form data in every format the API offers
+d (wide JSON, wide and long CSV with repeat groups, paged v2 submissions
+d with server-side filters), media attachments, and decrypts encrypted
+d forms. It also manages server datasets and their records, users
+d (including bulk changes), roles, groups, teams, workflow profiles, AI
+d transcription and translation batches, and server settings, and can
+d call any endpoint directly. Works through Java (javacall): no curl,
+d so passwords are never handed to another program, Stata's proxy settings are
+d used, and SurveyCTO's 30-requests-a-minute limit is respected.
+d It reads form definitions (.xlsx) into a codebook that marks each
+d field's parents and children through skip logic and repeats, applies
+d question labels and value labels to downloaded data, links repeat-group
+d frames, shows a monitoring summary after each download (progress,
+d review status, form versions, duplicates, interview length, enumerators)
+d and saves downloads as CSV, JSON, Excel or .dta.
+d Connections are always encrypted (TLS 1.3 or 1.2, certificate checked),
+d the login is sent only to your server, and a note appears when data is
+d written to a cloud-synced folder.
+d Includes a test server (ctoapi_mock) for trying it without an account.
+d
+d KW: SurveyCTO
+d KW: API
+d KW: survey data
+d KW: data collection
+d KW: CAPI
+d
+d Requires: Stata version 17
+d
+d Distribution-Date: 20261129
+d
+d Author: Fahad Mirza
+d
+f ctoapi.ado
+f ctoapi.sthlp
+f ctoapi.jar
+F ctoapi_sha256.txt
+f _ctoapi_jcall.ado
+f _ctoapi_path.ado
+f _ctoapi_load.ado
+f _ctoapi_time.ado
+f _ctoapi_utcnow.ado
+f _ctoapi_tz.ado
+f _ctoapi_fw.ado
+f ctoapi_rezone.ado
+f ctoapi_paradata.ado
+f ctoapi_comments.ado
+f ctoapi_sensors.ado
+f ctoapi_connect.ado
+f ctoapi_login.ado
+f ctoapi_disconnect.ado
+f ctoapi_status.ado
+f ctoapi_version.ado
+f ctoapi_data.ado
+f ctoapi_attachments.ado
+f ctoapi_list.ado
+f ctoapi_dataset.ado
+f ctoapi_record.ado
+f ctoapi_users.ado
+f ctoapi_role.ado
+f ctoapi_workflow.ado
+f ctoapi_ai.ado
+f ctoapi_server.ado
+f ctoapi_request.ado
+f ctoapi_sync.ado
+f ctoapi_form.ado
+f _ctoapi_summary.ado
+f _ctoapi_links.ado
+f _ctoapi_export.ado
+f ctoapi_mock.ado
+f ctoapi_mock.jar

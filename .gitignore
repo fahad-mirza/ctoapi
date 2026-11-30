@@ -1,0 +1,17 @@
+# build output (the released jars are in ado/ and realserver/)
+java/build/
+java/dist/
+*.class
+
+# never commit a login
+*cred*.txt
+*credentials*.txt
+*.pem
+!realserver/ctoapi_test_PRIVATE_key.pem
+
+# Stata and system leftovers
+*.log
+*.smcl
+*.dta
+.DS_Store
+Thumbs.db
