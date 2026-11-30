@@ -81,7 +81,7 @@ ctoapi status
 Server:     https://myserver.surveycto.com
 User:       me@example.org
 Requests:   30 a minute at most (rate limit)
-ctoapi:     1.4.9 (29nov2026)
+ctoapi:     1.4.10 (29nov2026)
 Encryption: TLSv1.3, certificate issued by Amazon RSA 2048 M01
 ```
 

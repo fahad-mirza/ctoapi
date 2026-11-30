@@ -86,7 +86,7 @@ See "Data security" in `help ctoapi` for the details and for what `ctoapi` canno
 
 ## What has been tested
 
-- **Tested:** Windows with StataNow 19.5 and Java 21: 346 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), and the login window by hand. The Java part is also tested on Linux with every release.
+- **Tested:** Windows with StataNow 19.5 and Java 21: 346 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
 - **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, workflow profiles, AI runs, the line-break setting, access-token login; sensor files from a real phone; device-clock time zones on phones; form definitions for accounts that use single sign-on.
 - **Known limits:** listed under "What has been tested" in `help ctoapi`.
 

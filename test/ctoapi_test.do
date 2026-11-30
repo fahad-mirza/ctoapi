@@ -130,7 +130,7 @@ ctoapi request POST /mock/reset, noshow
 ctoapi status
 ck "status" r(connected) == 1
 ctoapi version
-ck "version" "`r(version)'" == "1.4.9"
+ck "version" "`r(version)'" == "1.4.10"
 
 * ---------------------------------------------------------------- list
 ctoapi list forms, clear

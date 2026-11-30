@@ -1,4 +1,4 @@
-*! ctoapi_version 1.4.9  29nov2026  Fahad Mirza
+*! ctoapi_version 1.4.10  29nov2026  Fahad Mirza
 program define ctoapi_version, rclass
     version 17
     syntax
@@ -15,11 +15,18 @@ program define ctoapi_version, rclass
     if `"`sha'"' != "" {
         di as txt "  ctoapi.jar  " as res `"`jar'"'
         di as txt "  SHA-256     " as res "`sha'"
-        * the list of fingerprints that came with the package sits next to the jar (ctoapi_sha256.txt)
+        * the list of fingerprints that came with the package (ctoapi_sha256.txt): next to the jar
+        * in a downloaded kit; after net install Stata keeps jars in their own folder, so the list
+        * is looked for along the ado-path as well
         local listed ""
         local lf = substr(`"`jar'"', 1, strlen(`"`jar'"') - strlen("ctoapi.jar")) + "ctoapi_sha256.txt"
         capture confirm file `"`lf'"'
-        if !_rc {
+        if _rc {
+            local lf ""
+            capture findfile ctoapi_sha256.txt
+            if !_rc local lf `"`r(fn)'"'
+        }
+        if `"`lf'"' != "" {
             tempname fh
             capture file open `fh' using `"`lf'"', read text
             if !_rc {

@@ -2,6 +2,10 @@
 
 The newest version is first.
 
+## 1.4.10 (first public release)
+
+- `ctoapi version` now finds the fingerprint list after `net install`. Stata keeps jar files in a folder of their own, away from the list, so 1.4.9 looked in the wrong place and only said "compare with the release page". Nothing else changed.
+
 ## 1.4.9 (ready for release)
 
 - **A reproducible build.** The jars are now built the same way every time: files in alphabetical order, one fixed date, no manifest. The same source and the same Java version give jars with the same SHA-256 fingerprint as the released ones, so anyone can check that the released jar really comes from this source (`sh release.sh /path/to/sfi-api.jar`).

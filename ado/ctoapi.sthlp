@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4.9  29nov2026}{...}
+{* *! version 1.4.10  29nov2026}{...}
 {vieweralsosee "javacall" "help javacall"}{...}
 {vieweralsosee "set httpproxy" "help netio"}{...}
 {viewerjumpto "Syntax" "ctoapi##syntax"}{...}
@@ -1201,6 +1201,7 @@ dataset; reading users, roles and groups.{p_end}
 {phang2}o  The login window on Windows, by hand: it opened in front of Stata, took a password with a
 {cmd:$} in it, connected to the test server and to a real server, showed the "login refused" line, saved a
 credentials file that then connected by itself, and Cancel left the earlier connection in place.{p_end}
+{phang2}o  Installing with {cmd:net install} from GitHub, on Windows.{p_end}
 {phang2}o  The Java part (connecting, downloading, reading files, naming) is also tested on Linux with every
 release, outside Stata.{p_end}
 
