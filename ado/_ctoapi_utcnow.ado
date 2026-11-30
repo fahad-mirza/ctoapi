@@ -1,4 +1,4 @@
-*! _ctoapi_utcnow 1.4.10  29nov2026  Fahad Mirza
+*! _ctoapi_utcnow 1.4.12  29nov2026  Fahad Mirza
 *! The current time in UTC (Stata's own clock is the computer's local time):
 *! r(tc) as a %tc value and r(text) as "29 Nov 2026 00:17:21 UTC"
 program define _ctoapi_utcnow, rclass

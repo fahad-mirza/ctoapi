@@ -1,5 +1,7 @@
 # 5. Repeat groups
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 A repeat group is a set of questions asked several times in one interview: once for each household member, each plot, each child. One household then has several rows of answers.
 
 SurveyCTO can deliver these in two ways.

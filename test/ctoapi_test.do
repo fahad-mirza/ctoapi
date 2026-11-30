@@ -1,3 +1,4 @@
+cls
 * ============================================================================
 * ctoapi_test.do  --  checks every ctoapi command against the built-in test
 *                     server (ctoapi_mock), so no SurveyCTO account is needed.
@@ -130,7 +131,7 @@ ctoapi request POST /mock/reset, noshow
 ctoapi status
 ck "status" r(connected) == 1
 ctoapi version
-ck "version" "`r(version)'" == "1.4.10"
+ck "version" "`r(version)'" == "1.4.12"
 
 * ---------------------------------------------------------------- list
 ctoapi list forms, clear
@@ -716,6 +717,17 @@ ck "names: sync appended the column to the same variable" r(N) == 6
 quietly count if !missing(what_is_the_main_source_of_drink)
 ck "names: the dropped column's variable is untouched" r(N) == 3
 ctoapi request POST /mock/reset, noshow
+
+* ---------------------------------------------------------------- practice server: built-in questionnaire
+* no form file has been given to the practice server yet: household must work on its own
+ctoapi data household, clear xlsform(server) nosummary
+local l : variable label age
+ck "practice server: xlsform(server) works for household with no setup" `"`l'"' == "Age of respondent"
+ctoapi data fieldwork, clear nosummary
+ctoapi paradata text_audit, form(fieldwork) frame(pdx) replace enumerator(deviceid) xlsform(server)
+di as txt "(with the fieldwork questionnaire: " r(N_counted) " of " r(N) " visits counted, " r(N_rushed) " rushed)"
+ck "practice server: paradata with xlsform(server) leaves the note out of the count" r(N) == 30 & r(N_counted) < 30
+capture frame drop pdx
 
 * ---------------------------------------------------------------- form definitions from the server (probe)
 ctoapi request POST /mock/formfile, query(`"path=`hf'"') noshow

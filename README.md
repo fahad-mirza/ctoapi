@@ -162,7 +162,7 @@ Things the others do that `ctoapi` does not: `ctoclient` can fetch a printable c
 
 ### What has been tested
 
-- **Tested:** Windows with StataNow 19.5 and Java 21: 346 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
+- **Tested:** Windows with StataNow 19.5 and Java 21: 348 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
 - **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, workflow profiles, AI runs, the line-break setting, logging in with an access token; sensor files from a real phone; local times taken from a phone's own clock; reading the questionnaire for accounts that sign in through another service.
 - **Known limits:** listed under "What has been tested" in `help ctoapi`.
 

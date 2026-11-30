@@ -1,5 +1,7 @@
 # 2. Download submissions
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 A submission is one completed questionnaire: one row of your data.
 
 ```stata
@@ -39,7 +41,7 @@ ctoapi data household, clear
 | Variables | How many columns, by kind | A quick check that numbers arrived as numbers |
 | Download | Size and time | For your information |
 
-All times are in UTC, the time standard servers use. [Guide 8](08-time-zones.md) shows how to get local times. Add `nosummary` to skip the table; the numbers are still left in `r()`.
+All times are in UTC, the time standard servers use. [Guide 8](08-time-zones.md) shows how to get local times. Add `nosummary` to skip the table; the numbers are still left in `r()` (stored results, which later commands can use; type `return list` to see them).
 
 ## What ctoapi does to the data on the way in
 
@@ -62,13 +64,13 @@ SurveyCTO lets you download *all* submissions of a form only once every few minu
 
 ## Encrypted forms
 
-If your form is encrypted, give the private key file. Without it you get only the columns SurveyCTO adds itself.
+An encrypted form is one whose answers are scrambled on the phone, for sensitive data. Only the private key, a secret file your team made when setting up the form, can unscramble them. If your form is encrypted, give the private key file. Without it you get only the columns SurveyCTO adds itself.
 
 ```stata
 ctoapi data secure_form, clear key("C:/Users/me/secrets/secure_form_PRIVATE_key.pem")
 ```
 
-To decrypt, SurveyCTO's server needs the key for each request, so `ctoapi` sends it over the encrypted connection. This is how SurveyCTO's API works. "Data security" in `help ctoapi` says more.
+To decrypt (unscramble), SurveyCTO's server needs the key for each request, so `ctoapi` sends it over the encrypted connection. This is how SurveyCTO's API works. "Data security" in `help ctoapi` says more.
 
 ## Other layouts
 
@@ -76,9 +78,9 @@ To decrypt, SurveyCTO's server needs the key for each request, so `ctoapi` sends
 
 | `format()` | What you get |
 |---|---|
-| `json` (default) | One row per submission; repeated questions as numbered columns |
+| `json` (default) | One row per submission; repeated questions as numbered columns (the "wide" layout) |
 | `widecsv` | The same, from SurveyCTO's CSV export |
-| `longcsv` | Repeated questions in their own tables; see [guide 5](05-repeat-groups.md) |
+| `longcsv` | Repeated questions in their own tables, one row per repeat (the "long" layout); see [guide 5](05-repeat-groups.md) |
 | `submissions` | The newer layout, where the server can filter and pick columns |
 
 ```stata
@@ -86,6 +88,8 @@ To decrypt, SurveyCTO's server needs the key for each request, so `ctoapi` sends
 ctoapi data household, clear format(submissions) ///
     filters("reviewStatus eq APPROVED") fields(submissionId age)
 ```
+
+Read the filter as "review status equals approved" (`eq` is short for "equals"). `fields()` lists the columns you want.
 
 ## Keep the data in memory and load into a frame
 

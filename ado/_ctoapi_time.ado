@@ -1,4 +1,4 @@
-*! _ctoapi_time 1.4.10  29nov2026  Fahad Mirza
+*! _ctoapi_time 1.4.12  29nov2026  Fahad Mirza
 *! Turns a date/time given by the user into Unix seconds, ms and an ISO 8601 (UTC) string.
 *! Accepts: 0 | Unix seconds (e.g. r(last)) | Unix ms | 2026-03-01 | 2026-03-01 10:15[:30]
 *!          | 2026-03-01T10:15:30Z | 01mar2026 [10:15[:30]] | a Stata %tc or %td value via tc()/td()

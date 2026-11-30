@@ -1,5 +1,7 @@
 # 10. Users and server settings
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 These commands need a role on the server that is allowed to manage users. Some features (workflow profiles, AI) need a SurveyCTO plan that includes them; if yours does not, the server says so and `ctoapi` passes the message on.
 
 ## Look around

@@ -1,5 +1,7 @@
 # 4. Labels and the questionnaire
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 SurveyCTO data arrives with variable names such as `age` and `main_crop`, but without the question text. `ctoapi` can read the questionnaire (the form definition, an Excel file in SurveyCTO's format) and use it to label your data.
 
 ## Label the data as it is downloaded

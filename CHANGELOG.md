@@ -2,9 +2,16 @@
 
 The newest version is first.
 
+## 1.4.12
+
+- **The practice server now has the questionnaires of its `household` and `fieldwork` forms built in.** `xlsform(server)` and `ctoapi form` work on it with no setup, so the guide examples that label data, and the tip in guide 7 that leaves notes out of the "rushed" count, run as written after `net install`. Before, they stopped with "the server did not send the .xlsx" unless you had the kit's `test` folder. Only the practice server changed; nothing changes on a real server.
+- The first line of the fieldwork summary now reads "3 new; target 5: 60.0%" (the two parts used to run together).
+- 1.4.11 was an unpublished step towards this (household only).
+
 ## 1.4.10 (first public release)
 
 - `ctoapi version` now finds the fingerprint list after `net install`. Stata keeps jar files in a folder of their own, away from the list, so 1.4.9 looked in the wrong place and only said "compare with the release page". Nothing else changed.
+- **Documentation only, 29 November 2026 (the package files are unchanged):** the README is rewritten for readers new to survey work and to Stata. It now opens with what SurveyCTO's API offers and how `ctoapi` covers all 53 operations, and compares `ctoapi` with SurveyCTO's `scto`, the R packages `rsurveycto` and `ctoclient`, and the Python package `pysurveycto`. A new page, `docs/00-words.md`, explains every term the guides use.
 
 ## 1.4.9 (ready for release)
 

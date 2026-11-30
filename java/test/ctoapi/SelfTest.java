@@ -502,6 +502,15 @@ public final class SelfTest {
                 && var("what_is_the_main_source_of_dr_x2") > 0 && var("what_is_the_main_source_of_drink") < 1);
         mock("/mock/reset");
 
+        System.out.println("== practice server: built-in questionnaire");
+        ServerForm.forget();
+        check("practice server: household has its questionnaire built in", call("formfetch", "form=household") == 0
+                && "2611281".equals(L("form_version")) && ServerForm.inMemory(L("file")) != null);
+        check("practice server: a form without a questionnaire is refused", call("formfetch", "form=longnames") != 0);
+        check("practice server: fieldwork has its questionnaire built in", call("formfetch", "form=fieldwork") == 0
+                && "2611281".equals(L("form_version")) && ServerForm.inMemory(L("file")) != null);
+        ServerForm.forget();
+
         System.out.println("== probe");
         mock("/mock/formfile?path=" + java.net.URLEncoder.encode(java.nio.file.Paths.get(hf).toAbsolutePath().toString(), "UTF-8"));
         check("probe runs", call("formprobe", "form=household") == 0);
@@ -816,7 +825,7 @@ public final class SelfTest {
         Path abc = tmp.resolve("abc.txt");
         Files.write(abc, "abc".getBytes(StandardCharsets.UTF_8));
         check("SHA-256 of a known text", Safety.sha256(abc).equals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
-        check("version reports Java and allowed versions", call("version") == 0 && "1.4.10".equals(L("version"))
+        check("version reports Java and allowed versions", call("version") == 0 && "1.4.12".equals(L("version"))
                 && "TLSv1.3 TLSv1.2".equals(L("tls_allowed")) && L("java") != null);
         // credentials never printed
         check("password never in output", call("connect", "server=" + base, "username=tester", "password=secret", "verbose=1") == 0

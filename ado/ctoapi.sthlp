@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4.10  29nov2026}{...}
+{* *! version 1.4.12  29nov2026}{...}
 {vieweralsosee "javacall" "help javacall"}{...}
 {vieweralsosee "set httpproxy" "help netio"}{...}
 {viewerjumpto "Syntax" "ctoapi##syntax"}{...}
@@ -1192,7 +1192,7 @@ not been run yet, and what cannot be done at all. It is updated with every relea
 
 {pstd}{bf:Tested}{p_end}
 
-{phang2}o  On Windows with StataNow 19.5 and Java 21: 345 automatic checks of every command against the
+{phang2}o  On Windows with StataNow 19.5 and Java 21: 348 automatic checks of every command against the
 built-in test server, with every release.{p_end}
 {phang2}o  On a real SurveyCTO server (a trial account): 81 checks. Connecting; downloads in every format;
 {cmd:ctoapi sync}; photos and text audits, also from an encrypted form; form definitions and their earlier
@@ -1243,7 +1243,10 @@ SurveyCTO's own apps (error 402).{p_end}
 one (same addresses, options, errors and request limits). Connect with
 {cmd:ctoapi connect, server(http://localhost:8765) username(tester) password(secret)}.
 It has the forms {cmd:household}, {cmd:secure_form} (encrypted: the key file must contain the text
-{cmd:TESTKEY}) and {cmd:longnames} (awkward column names), and the dataset {cmd:cases}. {cmd:ctoapi_mock stop}
+{cmd:TESTKEY}) and {cmd:longnames} (awkward column names), and the dataset {cmd:cases}. It also answers to the form
+{cmd:fieldwork} (text audits, comments and sensor files). The questionnaires of {cmd:household} and {cmd:fieldwork}
+are built in, so {cmd:xlsform(server)} and {cmd:ctoapi form} work with them with no setup.
+{cmd:ctoapi_mock stop}
 stops it. The test script {cmd:test/ctoapi_test.do} in the kit tries every command on it.
 
 

@@ -1,4 +1,4 @@
-*! _ctoapi_tz 1.4.10  29nov2026  Fahad Mirza
+*! _ctoapi_tz 1.4.12  29nov2026  Fahad Mirza
 *! Local times for the data in memory: adds var_local next to every date-time (%tc) variable
 *! and every time-only answer (text such as 2:50:15 AM), keeping the UTC originals.
 *! zone(): a time zone name (Africa/Nairobi), an offset (+3, -4:30), or a text variable holding

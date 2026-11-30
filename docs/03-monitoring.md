@@ -1,5 +1,7 @@
 # 3. Monitor a survey in the field
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 While a survey is running you want one file that is always up to date, and a quick picture each morning of how fieldwork is going.
 
 ## One command a day
@@ -13,8 +15,8 @@ ctoapi sync household using "data/household.dta", clear ///
 
 - **`sync`** downloads everything the first time. On every later run it downloads only what is new and adds it to `data/household.dta`.
 - **`xlsform(server)`** labels the variables from the questionnaire on the server ([guide 4](04-labels-and-forms.md)).
-- **`enumerator(deviceid)`** adds a table by enumerator. Use the variable that identifies the interviewer in your form.
-- **`respid(hhid)`** also checks your own respondent ID for duplicates.
+- **`enumerator(deviceid)`** adds a table by enumerator (the person who conducts the interviews). Use the variable that identifies the interviewer in your form.
+- **`respid(hhid)`** also checks your own respondent ID (here the household number, `hhid`) for duplicates, meaning the same household interviewed twice.
 - **`target(1200)`** shows progress toward the planned sample.
 
 On a later run the first line says what changed:

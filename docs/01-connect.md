@@ -1,5 +1,7 @@
 # 1. Connect
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 Before any other command, tell `ctoapi` which server to use and who you are. There are three ways. All three end in the same connection.
 
 | Way | Use it when | Any password works? |
@@ -32,9 +34,9 @@ Connected to myserver.surveycto.com as me@example.org (2 forms visible)
 **What the output means**
 
 - **First line:** the login worked, and how many forms your user is allowed to see. If that number is lower than you expect, your role on the server does not include the missing forms.
-- **Second line:** the connection is encrypted, and the server proved it is really SurveyCTO's. You do not have to do anything; it is there so you can see it.
+- **Second line:** the connection is encrypted (scrambled so nobody in between can read it; TLS is the name of the method), and the server proved it is really SurveyCTO's (a certificate is its proof of identity). You do not have to do anything; it is there so you can see it.
 
-**Why this way is recommended:** your do-file runs with nobody typing, your password is not in the do-file, and each team member uses their own file with the same code.
+**Why this way is recommended:** your do-file (a text file of Stata commands) runs with nobody typing, your password is not in the do-file, and each team member uses their own file with the same code.
 
 ## The login window
 
@@ -81,7 +83,7 @@ ctoapi status
 Server:     https://myserver.surveycto.com
 User:       me@example.org
 Requests:   30 a minute at most (rate limit)
-ctoapi:     1.4.10 (29nov2026)
+ctoapi:     1.4.12 (29nov2026)
 Encryption: TLSv1.3, certificate issued by Amazon RSA 2048 M01
 ```
 

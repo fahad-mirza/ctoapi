@@ -1,5 +1,7 @@
 # 8. Dates, times and time zones
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 SurveyCTO's server stores every time in UTC, the world's reference clock. An interview that ended at 9:48 in the evening in Washington is stored as 2:48 the next morning. For daily counts and for checking working hours you want local time.
 
 ## Local times as the data is downloaded

@@ -1,4 +1,4 @@
-*! ctoapi_mock 1.4.10  29nov2026  Fahad Mirza
+*! ctoapi_mock 1.4.12  29nov2026  Fahad Mirza
 *! A pretend SurveyCTO server on this computer, for trying and testing ctoapi.
 *! ctoapi_mock start [, port(#)]  |  ctoapi_mock stop [, port(#)]
 program define ctoapi_mock
@@ -15,6 +15,8 @@ program define ctoapi_mock
         di as txt "Forms that answer by name but are not listed (2): longnames (awkward column"
         di as txt "       names); fieldwork (text audits, comments, sensor files, a time-only"
         di as txt "       question). Dataset: cases."
+        di as txt "The questionnaires of household and fieldwork are built in, so xlsform(server)"
+        di as txt "       works with them."
         exit
     }
     if "`sub'" == "stop" {

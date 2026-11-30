@@ -1,4 +1,4 @@
-*! _ctoapi_summary 1.4.10  29nov2026  Fahad Mirza
+*! _ctoapi_summary 1.4.12  29nov2026  Fahad Mirza
 *! The monitoring summary shown after ctoapi data / ctoapi sync, from the data in memory:
 *! progress, period, review status, form versions, duplicates, interview length,
 *! recent days, enumerators, variables, repeat groups and the download itself.
@@ -289,7 +289,7 @@ program define _ctoapi_summary, rclass
     else if `"`sincetxt'"' != "" local sub "received after `sincetxt'"
     if `target' > 0 {
         local pct = strtrim(string(100 * `N' / `target', "%5.1f"))
-        local sub = cond("`sub'" != "", "`sub'   ", "") + "target " + strtrim(string(`target', "%12.0fc")) + ": `pct'%"
+        local sub = cond("`sub'" != "", "`sub'; ", "") + "target " + strtrim(string(`target', "%12.0fc")) + ": `pct'%"
     }
     _ctoapi_row "Submissions" `"{res}`=strtrim(string(`N', "%12.0fc"))'{txt}`=cond("`sub'" != "", "   (`sub')", "")'"'
     if `N' == 0 {

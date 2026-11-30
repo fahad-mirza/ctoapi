@@ -1,5 +1,7 @@
 # 12. When something goes wrong
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 `ctoapi` shows SurveyCTO's own message whenever the server refuses something, with a plain explanation in front. This page lists what you are most likely to meet.
 
 ## Messages while it works (nothing is wrong)
@@ -23,7 +25,7 @@ Press Break in Stata to stop waiting.
 | `the server could not accept the request (error 400)` | r(198) | Something in the request is not valid; the server's message says what | Read the rest of the line |
 | `the server refused because this clashes with something already there (error 409)` | r(677) | For example, a user with that name already exists | Use `update`, or another name |
 | `not connected to a SurveyCTO server` | r(198) | No connection yet, or Stata was restarted | Run `ctoapi connect` again |
-| a message about a certificate, or that the server could not be reached | r(631) | No internet, a wrong server name, or your network blocks the connection | Check the server name; try a browser; ask your IT team about the proxy |
+| a message about a certificate, or that the server could not be reached | r(631) | No internet, a wrong server name, or your network blocks the connection | Check the server name; try a browser; ask your IT team whether the office network sends internet traffic through a proxy (a gatekeeper computer) |
 
 After any refused request, `r(http)` holds the server's code (401, 404 and so on).
 
@@ -65,9 +67,9 @@ ctoapi version
 ```
 
 ```
-ctoapi version 1.4.10 (29nov2026)
+ctoapi version 1.4.12 (29nov2026)
   ctoapi.jar  C:/ado/PLUS/jar/ctoapi.jar
-  SHA-256     b81dc5054df4bec3fb5974e3366498d54e4dcad5e2e84b68835e6471b0ab5d11
+  SHA-256     27d5794c8ff62943fd4e400188274b0c1f0e69bb26110d2221cc4323e86bad1b
   (the same as in ctoapi_sha256.txt, the list that came with the package; to be
    fully sure, compare it with the fingerprint on the release page as well)
   Java        21.0.13 (allows TLSv1.3, TLSv1.2)

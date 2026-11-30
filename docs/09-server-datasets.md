@@ -1,5 +1,7 @@
 # 9. Server datasets
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 A server dataset is a table kept on the SurveyCTO server that forms can read: a list of households to visit, of enumerators, of prices. Publishing and updating these from Stata saves a lot of clicking, and makes the update part of your do-file.
 
 ## See what is there

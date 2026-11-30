@@ -18,7 +18,7 @@ import java.util.Map;
  *   /index.html                     gives a security token (X-csrf-token)
  *   POST /login                     username, password, csrf_token -> session cookie JSESSIONID
  *   /forms/{id}/files               list of the form's files; needs the session
- *   /forms/{id}/file-attachment/4/download   the .xlsx (from /mock/formfile?path=...)
+ *   /forms/{id}/file-attachment/4/download   the .xlsx (from /mock/formfile?path=...; household has one built in)
  *   /forms/{id}/design              form as JSON; needs the session and the token
  */
 public final class Console {
@@ -65,7 +65,7 @@ public final class Console {
         if (!path.startsWith("/forms/")) return null;
         String[] s = path.substring(7).split("/");
         String id = URLDecoder.decode(s[0], StandardCharsets.UTF_8);
-        if (!FORMS.contains(id)) return MockServer.err(404, "Not found");
+        if (!FORMS.contains(id) && !id.equals("fieldwork")) return MockServer.err(404, "Not found");
         String rest = s.length > 1 ? s[1] : "";
         if (rest.equals("xml")) {
             if (!basic && !session) return new MockServer.Reply(401, new byte[0], "text/plain").h("WWW-Authenticate", "Basic realm=\"mock\"");
@@ -84,10 +84,21 @@ public final class Console {
             return MockServer.text(json, "application/json");
         }
         if (rest.equals("file-attachment")) {
-            if (formFile == null) return MockServer.err(404, "Not found");
+            // No file given through /mock/formfile: the household and fieldwork forms have a questionnaire
+            // built in, so xlsform(server) works on the practice server with no setup. Other forms have none.
+            boolean builtIn = id.equals("household") || id.equals("fieldwork");
+            if (formFile == null && !builtIn) return MockServer.err(404, "Not found");
             downloads++;
             try {
-                return new MockServer.Reply(200, Files.readAllBytes(Paths.get(formFile)),
+                byte[] xlsx;
+                // fieldwork always uses its own built-in questionnaire (a file given for the tests is household's)
+                if (formFile == null || id.equals("fieldwork")) {
+                    try (java.io.InputStream in = Console.class.getResourceAsStream(id + "_form.xlsx")) {
+                        if (in == null) return MockServer.err(404, "Not found");
+                        xlsx = in.readAllBytes();
+                    }
+                } else xlsx = Files.readAllBytes(Paths.get(formFile));
+                return new MockServer.Reply(200, xlsx,
                         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
             } catch (Exception e) {
                 return MockServer.err(404, "Not found");

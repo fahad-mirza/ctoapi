@@ -1,5 +1,7 @@
 # 11. Save copies and share
 
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
 Not everyone on a survey team uses Stata. `export()` saves the download in other formats in the same step.
 
 ```stata

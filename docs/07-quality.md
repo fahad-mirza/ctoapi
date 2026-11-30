@@ -1,6 +1,8 @@
 # 7. Interview quality
 
-Beyond the answers themselves, SurveyCTO can record how an interview went: how long each question was on screen, comments the enumerator typed, and what the phone's sensors picked up. `ctoapi` turns each of these into data you can analyse.
+*New to a word on this page? See [Words you will meet](00-words.md).*
+
+Beyond the answers themselves, SurveyCTO can record how an interview went: how long each question was on screen, comments the enumerator (interviewer) typed, and what the phone's sensors picked up. This kind of information is called paradata. `ctoapi` turns each of these into data you can analyse.
 
 Your questionnaire has to collect them: a `text audit` field for time per question, a `comments` field for comments, and `sensor_stream` fields for sensors.
 

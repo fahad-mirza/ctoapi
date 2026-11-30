@@ -1,4 +1,4 @@
-*! ctoapi_rezone 1.4.10  29nov2026  Fahad Mirza
+*! ctoapi_rezone 1.4.12  29nov2026  Fahad Mirza
 *! ctoapi rezone [varlist], to(zone) [from(zone) suffix() replace]
 *! Adds copies of date-time and time-only variables on another clock, keeping the originals.
 *! Data from ctoapi is in UTC (the default from()); files exported from the SurveyCTO console
