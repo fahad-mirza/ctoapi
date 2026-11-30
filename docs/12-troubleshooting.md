@@ -10,7 +10,7 @@ ctoapi version
 
 ![Checking that your copy is the published one](images/12-version.png)
 
-*Checking that your copy is the published one. Real output, here from a downloaded copy of the kit; the user name in the folder has been replaced with "you".*
+*Checking that your copy is the published one. Real output, after installing from GitHub.*
 
 `ctoapi` shows SurveyCTO's own message whenever the server refuses something, with a plain explanation in front. This page lists what you are most likely to meet.
 
