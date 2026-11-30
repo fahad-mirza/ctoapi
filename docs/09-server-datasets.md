@@ -2,6 +2,16 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi dataset info cases
+ctoapi dataset get cases, clear
+list, noobs clean
+```
+
 ![A server dataset, described and downloaded](images/09-server-dataset.png)
 
 *A server dataset, described and downloaded. Real output from the practice server.*

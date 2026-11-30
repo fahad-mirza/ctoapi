@@ -2,6 +2,16 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi users list, clear
+list, noobs clean
+ctoapi role enumerator
+```
+
 ![Users, and what a role is allowed to do](images/10-users-and-roles.png)
 
 *Users, and what a role is allowed to do. Real output from the practice server.*

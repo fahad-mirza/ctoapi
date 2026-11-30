@@ -2,6 +2,14 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi data household, clear
+```
+
 ![One command downloads a form and prints this summary](images/02-download.png)
 
 *One command downloads a form and prints this summary. Real output from the practice server.*
@@ -29,8 +37,8 @@ ctoapi data household, clear
  Last 7 days (UTC)    Thu 26  Fri 27  Sat 28  Sun 01  Mon 02  Tue 03  Wed 04
                            0       0       0       1       1       0       1
 ------------------------------------------------------------------------------
- Variables           19   numeric 4   text 11   dates 4
- Download            4 KB, compressed, under 0.1 s
+ Variables           21   numeric 6   text 11   dates 4
+ Download            5 KB, compressed, under 0.1 s
 ------------------------------------------------------------------------------
 ```
 

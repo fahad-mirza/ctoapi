@@ -2,6 +2,12 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi connect, server(http://localhost:8765) username(tester) password(secret)
+```
+
 ![Logging in to the practice server](images/01-connect.png)
 
 *Logging in to the practice server. Real output from the practice server.*
@@ -89,7 +95,7 @@ ctoapi status
 Server:     https://myserver.surveycto.com
 User:       me@example.org
 Requests:   30 a minute at most (rate limit)
-ctoapi:     1.4.12 (29nov2026)
+ctoapi:     1.4.13 (30nov2026)
 Encryption: TLSv1.3, certificate issued by Amazon RSA 2048 M01
 ```
 

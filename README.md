@@ -13,6 +13,11 @@
 
 You do not need to know any programming beyond basic Stata.
 
+```stata
+ctoapi sync household using hh.dta, clear ///
+    xlsform(server) enumerator(deviceid) respid(hhid) target(5) short(15)
+```
+
 ![The daily fieldwork check](docs/images/03-monitoring.png)
 
 *One command each morning: new interviews added to your file, variables labelled, and a summary of the fieldwork.*
@@ -26,7 +31,7 @@ You do not need to know any programming beyond basic Stata.
 <tr>
 <td align="center"><b>Photos you can find</b><br>saved in folders, named by household and date</td>
 <td align="center"><b>Rushed questions</b><br>seconds spent on each question, by interviewer</td>
-<td align="center"><b>Labelled data</b><br>question text on every variable</td>
+<td align="center"><b>Labelled data</b><br>question text on every variable, answers as words</td>
 </tr>
 </table>
 
@@ -186,7 +191,7 @@ The pictures on these pages show real output from the practice server. They are 
 
 ### What has been tested
 
-- **Tested:** Windows with StataNow 19.5 and Java 21: 348 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
+- **Tested:** Windows with StataNow 19.5 and Java 21: 350 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
 - **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, workflow profiles, AI runs, the line-break setting, logging in with an access token; sensor files from a real phone; local times taken from a phone's own clock; reading the questionnaire for accounts that sign in through another service.
 - **Known limits:** listed under "What has been tested" in `help ctoapi`.
 

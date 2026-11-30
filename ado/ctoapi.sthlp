@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4.12  29nov2026}{...}
+{* *! version 1.4.13  30nov2026}{...}
 {vieweralsosee "javacall" "help javacall"}{...}
 {vieweralsosee "set httpproxy" "help netio"}{...}
 {viewerjumpto "Syntax" "ctoapi##syntax"}{...}
@@ -1192,7 +1192,7 @@ not been run yet, and what cannot be done at all. It is updated with every relea
 
 {pstd}{bf:Tested}{p_end}
 
-{phang2}o  On Windows with StataNow 19.5 and Java 21: 348 automatic checks of every command against the
+{phang2}o  On Windows with StataNow 19.5 and Java 21: 350 automatic checks of every command against the
 built-in test server, with every release.{p_end}
 {phang2}o  On a real SurveyCTO server (a trial account): 81 checks. Connecting; downloads in every format;
 {cmd:ctoapi sync}; photos and text audits, also from an encrypted form; form definitions and their earlier

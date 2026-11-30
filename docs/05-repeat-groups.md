@@ -2,6 +2,16 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi data household, clear format(longcsv) allrepeats link replace nosummary
+frame rep_members: frget hhid, from(_parent)
+frame rep_members: list hhid member_name in 1/5, noobs clean
+```
+
 ![Household members linked to their household](images/05-repeat-groups.png)
 
 *Household members linked to their household. Real output from the practice server.*

@@ -1,4 +1,3 @@
-cls
 * ============================================================================
 * ctoapi_test.do  --  checks every ctoapi command against the built-in test
 *                     server (ctoapi_mock), so no SurveyCTO account is needed.
@@ -131,7 +130,7 @@ ctoapi request POST /mock/reset, noshow
 ctoapi status
 ck "status" r(connected) == 1
 ctoapi version
-ck "version" "`r(version)'" == "1.4.12"
+ck "version" "`r(version)'" == "1.4.13"
 
 * ---------------------------------------------------------------- list
 ctoapi list forms, clear
@@ -590,6 +589,12 @@ local c : char income[ctoapi_parents]
 ck "xlsform: parents in characteristics" `"`c'"' == "age:skip#consent:skip"
 local c : char member_name_1[ctoapi_link]
 ck "xlsform: link type in characteristics" `"`c'"' == "both"
+local vl : value label main_crop
+local t2 : label (main_crop) 2
+ck "xlsform: a numbered-choice question gets the value labels of its choice list" "`vl'" == "crop" & "`t2'" == "Rice"
+local vl : value label consent
+local t1 : label (consent) 1
+ck "xlsform: a yes/no question reads Yes and No" "`vl'" == "yesno" & "`t1'" == "Yes"
 local l : variable label SubmissionDate
 ck "xlsform: SurveyCTO's own columns labelled" `"`l'"' == "Date and time the submission reached the server"
 

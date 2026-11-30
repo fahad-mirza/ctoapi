@@ -340,6 +340,9 @@ public final class MockServer {
             m.put("deviceid", "collect:dev" + i);
             m.put("hhid", "00" + i);
             m.put("age", Integer.toString(30 + i * 7));
+            // two questions with numbered answer choices, so the questionnaire can add value labels:
+            // consent (1 yes, 0 no; income is asked only when it is 1) and main_crop (1 Maize, 2 Rice, 3 Wheat)
+            m.put("consent", (i == 2 || i > 4) ? "0" : "1");
             m.put("income", (i == 2 || i > 4) ? "" : Double.toString(1250.5 * i));
             m.put("name", i == 3 ? "O'Brien, \"Pat\"" : "Respondent " + i);
             m.put("visit_date", LocalDateTime.of(2026, 2, 20 + i, 0, 0).toLocalDate().format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US)));
@@ -350,6 +353,7 @@ public final class MockServer {
             m.put("member_name_1", "Ali " + i);
             m.put("member_name_2", i % 2 == 0 ? "Sara " + i : "");
             m.put("big_id", "123456789012345678");
+            m.put("main_crop", Integer.toString(i % 3 + 1));
             m.put("instanceID", "uuid:000" + i);
             m.put("KEY", "uuid:000" + i);
             m.put("review_status", i <= 4 ? status[i - 1] : "approved");

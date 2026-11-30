@@ -2,13 +2,16 @@
 
 The newest version is first.
 
+## 1.4.13
+
+- **The practice data now has two questions with numbered answer choices**, `consent` (1 = Yes, 0 = No) and `main_crop` (1 = Maize, 2 = Rice, 3 = Wheat). With `xlsform(server)` the practice `household` form now shows value labels (answers that read as words) as well as variable labels. Only the practice server changed; nothing changes on a real server.
+- Pictures of real output added to the README and guides, with the commands that produce each one, and a walkthrough in guide 4 of how variable names, variable labels and value labels are applied.
+
 ## 1.4.12
 
 - **The practice server now has the questionnaires of its `household` and `fieldwork` forms built in.** `xlsform(server)` and `ctoapi form` work on it with no setup, so the guide examples that label data, and the tip in guide 7 that leaves notes out of the "rushed" count, run as written after `net install`. Before, they stopped with "the server did not send the .xlsx" unless you had the kit's `test` folder. Only the practice server changed; nothing changes on a real server.
 - The first line of the fieldwork summary now reads "3 new; target 5: 60.0%" (the two parts used to run together).
 - 1.4.11 was an unpublished step towards this (household only).
-
-- **Documentation only, 30 November 2026 (the package files are unchanged):** pictures of real output added to the README and to guides 1 to 10 and 12, and badges under the README title.
 
 ## 1.4.10 (first public release)
 

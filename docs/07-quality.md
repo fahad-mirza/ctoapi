@@ -2,6 +2,16 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+quietly ctoapi data fieldwork, clear
+ctoapi paradata text_audit, form(fieldwork) frame(visits) replace ///
+    enumerator(deviceid) xlsform(server)
+```
+
 ![Which questions were answered in under two seconds](images/07-paradata.png)
 
 *Which questions were answered in under two seconds. Real output from the practice server.*

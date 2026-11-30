@@ -2,6 +2,15 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi data fieldwork, clear timezone(America/New_York)
+list SubmissionDate SubmissionDate_local in 1/5, noobs clean
+```
+
 ![Server time and local time side by side](images/08-time-zones.png)
 
 *Server time and local time side by side. Real output from the practice server.*

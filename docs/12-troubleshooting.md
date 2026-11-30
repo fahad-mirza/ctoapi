@@ -2,9 +2,15 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi version
+```
+
 ![Checking that your copy is the published one](images/12-version.png)
 
-*Checking that your copy is the published one. Real output from the practice server.*
+*Checking that your copy is the published one. Real output, here from a downloaded copy of the kit; the user name in the folder has been replaced with "you".*
 
 `ctoapi` shows SurveyCTO's own message whenever the server refuses something, with a plain explanation in front. This page lists what you are most likely to meet.
 
@@ -71,9 +77,9 @@ ctoapi version
 ```
 
 ```
-ctoapi version 1.4.12 (29nov2026)
+ctoapi version 1.4.13 (30nov2026)
   ctoapi.jar  C:/ado/PLUS/jar/ctoapi.jar
-  SHA-256     27d5794c8ff62943fd4e400188274b0c1f0e69bb26110d2221cc4323e86bad1b
+  SHA-256     75c6813286f5db757f1afa2bc50652e607121a7beeb65c96ba023c482a996231
   (the same as in ctoapi_sha256.txt, the list that came with the package; to be
    fully sure, compare it with the fingerprint on the release page as well)
   Java        21.0.13 (allows TLSv1.3, TLSv1.2)

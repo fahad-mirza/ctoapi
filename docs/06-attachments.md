@@ -2,6 +2,17 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+quietly ctoapi data household, clear
+ctoapi attachments photo, form(household) saving("photos") ///
+    name(hhid visit_date) folders(deviceid) generate(file_)
+list hhid file_photo, noobs clean
+```
+
 ![Photos saved in folders, with names you can read](images/06-attachments.png)
 
 *Photos saved in folders, with names you can read. Real output from the practice server.*

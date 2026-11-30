@@ -2,6 +2,15 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi sync household using hh.dta, clear ///
+    xlsform(server) enumerator(deviceid) respid(hhid) target(5) short(15)
+```
+
 ![The daily fieldwork check, from one command](images/03-monitoring.png)
 
 *The daily fieldwork check, from one command. Real output from the practice server.*

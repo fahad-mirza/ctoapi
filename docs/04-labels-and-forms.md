@@ -2,13 +2,47 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
+The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi sync household using hh.dta, clear xlsform(server)
+describe
+```
+
 ![Variables labelled with their question text](images/04-labels-describe.png)
 
-*Variables labelled with their question text. Real output from the practice server.*
+*Variables labelled with their question text. The "Value label" column shows that `consent` and `main_crop` also carry answer labels. Real output from the practice server.*
+
+A value label is the text Stata shows in place of a number. The practice questionnaire says that for `main_crop` 1 means Maize, 2 Rice and 3 Wheat, and that for `consent` 1 means Yes and 0 No. `ctoapi` reads that from the questionnaire and attaches it, so tables and graphs show words:
+
+```stata
+label list
+tabulate main_crop
+tabulate consent
+```
+
+![Value labels: answers read as words](images/04-value-labels.png)
+
+*`label list` shows the two sets of answer labels that were added, each named after its list of choices in the questionnaire. The tables print Rice, Wheat, Yes and No where the data holds 2, 3, 1 and 0. Real output from the practice server.*
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi form household, clear
+```
 
 ![The questionnaire, summarised](images/04-form-summary.png)
 
 *The questionnaire, summarised. Real output from the practice server.*
+
+Typed in Stata to get the picture below:
+
+```stata
+ctoapi form household, clear
+browse variable field_type var_label relevance parentvar
+```
 
 ![The codebook in Stata's Data Browser](images/04-codebook-browse.png)
 
@@ -23,7 +57,7 @@ ctoapi data household, clear xlsform(server)
 ```
 
 ```
-Form household (version 2611281): 15 variables matched to questions in the form, 4 added by SurveyCTO itself
+Form household (version 2611281): 17 variables matched to questions in the form, 4 added by SurveyCTO itself; 2 sets of answer labels added (value labels)
 ```
 
 - **matched to questions:** these variables now carry their question text as a label, and choice questions carry their answer labels (value labels).
@@ -120,6 +154,74 @@ ctoapi form household, clear version(2611270) saveform("forms/household_old.xlsx
 
 ## Long or awkward question names
 
-Stata names can be at most 32 characters and cannot start with a digit. When a SurveyCTO name does not fit, `ctoapi` shortens it in a way that keeps families of repeated questions together (so `reshape` still works), and keeps the original name with the variable. To choose the Stata name yourself, add a column called `stata_name` to the survey sheet of your questionnaire.
+Stata names can be at most 32 characters, cannot start with a digit and cannot contain a dot. SurveyCTO allows all of these. When a name does not fit, `ctoapi` changes it as little as it can, and keeps the original name with the variable so nothing is lost.
+
+The practice server has a form called `longnames`, made of such names, so you can see what happens.
+
+### Without the questionnaire
+
+```stata
+ctoapi data longnames, clear nosummary
+describe q_1 q_1_x2 v2023_income str10_ relationship_to_household_hea_1 ///
+    plot_area_measured_in_acre_1_2 what_is_the_main_source_of_drink ///
+    what_is_the_main_source_of_dr_x2, fullnames
+```
+
+![Renamed variables keep their SurveyCTO name as the label](images/04-names.png)
+
+*The right-hand column shows the name SurveyCTO sent; the left-hand column is the name in Stata. Real output from the practice server.*
+
+What to read from it:
+
+| SurveyCTO sent | Stata name | Why |
+|---|---|---|
+| `q.1` | `q_1_x2` | A dot is not allowed. `q_1` was already taken by another column, so `_x2` marks the second one |
+| `2023_income` | `v2023_income` | A name cannot start with a digit, so a `v` goes in front |
+| `str10` | `str10_` | `str10` is a word Stata keeps for itself |
+| `relationship_to_household_head_member_1` | `relationship_to_household_hea_1` | Too long. The question part is shortened and the repeat number `_1` is kept whole, so `reshape` still works |
+| `what_is_the_main_source_of_drinking_water_other` | `what_is_the_main_source_of_dr_x2` | Shortened, and it would have clashed with the question before it, so `_x2` is added |
+
+A variable that already had a valid name, such as `q_1`, is never changed.
+
+### With the questionnaire
+
+Give the questionnaire and two more things happen: the question text becomes the label, and a name you chose yourself is used. To choose a name, add a column called `stata_name` to the survey sheet of your questionnaire. In the practice questionnaire the drinking-water question has `water_source` there.
+
+```stata
+copy "https://raw.githubusercontent.com/fahad-mirza/ctoapi/main/test/longnames_form.xlsx" ///
+    "longnames_form.xlsx", replace
+ctoapi data longnames, clear nosummary xlsform("longnames_form.xlsx")
+describe water_source relationship_to_household_hea_1 ///
+    relationship_to_household_hea_10 plot_area_measured_in_acre_1_2, fullnames
+```
+
+![With the questionnaire: your own names, and question text as labels](images/04-names-with-form.png)
+
+*The 46-character question is now `water_source`, and each copy of a repeated question says which copy it is: [1], [10], [1,2]. Real output from the practice server.*
+
+### Questions where several answers can be ticked
+
+The practice form has a question where several crops can be ticked. SurveyCTO sends such a question as one column per crop, holding 1 if it was ticked and 0 if not. With the questionnaire, each column says which crop it stands for and reads Yes or No.
+
+```stata
+describe crops_grown_on_this_plot_last_1 crops_grown_on_this_plot_last_12, fullnames
+tabulate crops_grown_on_this_plot_last_1
+```
+
+![One column per answer choice, labelled with the choice and reading Yes or No](images/04-yesno-columns.png)
+
+*Each column names its crop ("Crops grown last season: Maize") and carries a Yes/No label. Real output from the practice server.*
+
+Answers that arrive as text, such as `piped` for the drinking-water question, are left as text: a value label can only be attached to a number.
+
+### What is remembered about each variable
+
+```stata
+char list water_source[]
+```
+
+![What ctoapi records on a variable](images/04-characteristics.png)
+
+*Stata calls these notes "characteristics". They hold the question text, the question type, and the name the question and the column had in SurveyCTO. Real output from the practice server.*
 
 Next: [Repeat groups](05-repeat-groups.md)

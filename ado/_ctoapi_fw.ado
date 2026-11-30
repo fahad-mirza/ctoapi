@@ -1,4 +1,4 @@
-*! _ctoapi_fw 1.4.12  29nov2026  Fahad Mirza
+*! _ctoapi_fw 1.4.13  30nov2026  Fahad Mirza
 *! Shared steps of ctoapi paradata, comments and sensors.
 *!   _ctoapi_fw get varlist if, form() list(file) dir(folder) [key() id() enumerator()]
 *!       downloads the files the variables point to into dir() and writes list(): one line per file,
