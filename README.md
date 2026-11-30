@@ -1,28 +1,40 @@
 # ctoapi: SurveyCTO in Stata
 
-`ctoapi` brings your SurveyCTO server into Stata. You download submissions, keep a file up to date while a survey is in the field, label the data from the questionnaire, fetch photos, check interview quality, and manage server datasets and users, all with Stata commands.
+**In one sentence:** `ctoapi` lets you fetch and manage your survey data from inside Stata, with one short command per job.
 
-It works on Stata 17 or newer, on its own: no curl, no Python, no other packages.
+- **SurveyCTO** is a service that research and survey teams use to collect answers on phones and tablets. The answers are stored on SurveyCTO's computers (your "server").
+- **Stata** is the statistics program in which many of those teams analyse their data.
+- **ctoapi** connects the two. Without it, you download files from a website by hand, every day, and then clean them up. With it, Stata does that for you, the same way every time.
 
-```stata
-ctoapi connect, credentials("C:/Users/me/secrets/scto.txt")
-ctoapi sync household_survey using hh.dta, clear xlsform(server) enumerator(enum_id)
-```
+You do not need to know any programming beyond basic Stata.
 
-Those two lines connect, download only what is new since the last run, label every variable with its question text, and print a monitoring summary of the fieldwork so far.
+## It covers the whole of SurveyCTO's API
 
-## Install
+An API is the official "side door" through which programs, not people, talk to a service. SurveyCTO's API has 53 operations (7 in version 1 and 46 in version 2, as of November 2026). `ctoapi` gives you **all 53** through Stata commands, and adds the things survey teams do next with the results.
+
+| What SurveyCTO's API offers | Operations | In ctoapi |
+|---|---|---|
+| Survey answers (submissions), in every layout, also from encrypted forms | 9 | `ctoapi data`, `ctoapi sync` |
+| Photos, audio and other attached files | 1 | `ctoapi attachments` |
+| Lists of forms, groups, teams and roles | 5 | `ctoapi list`, `ctoapi role` |
+| Server datasets (lookup tables and case lists) and their single records | 15 | `ctoapi dataset`, `ctoapi record` |
+| Users, one at a time or many at once | 10 | `ctoapi users` |
+| Workflow profiles (what each kind of user sees on screen) | 8 | `ctoapi workflow` |
+| AI transcription and translation | 3 | `ctoapi ai` |
+| A server setting for line breaks in downloads | 2 | `ctoapi server` |
+| **Total** | **53** | |
+
+On top of the API, `ctoapi` also: keeps one file up to date day after day, labels your data from the questionnaire, prints a monitoring summary of fieldwork, gives photos readable names, measures the time spent on each question, and converts times to your local clock. It also does everything SurveyCTO's own Stata package `scto` does.
+
+## Start here
+
+**1. Install** (type this in Stata's Command window):
 
 ```stata
 net install ctoapi, from("https://raw.githubusercontent.com/fahad-mirza/ctoapi/main/ado") replace
-help ctoapi
 ```
 
-To check that your copy is complete and unchanged, type `ctoapi version`.
-
-## Try it now, without a SurveyCTO account
-
-`ctoapi` comes with a small practice server that runs on your own computer. Nothing leaves your machine.
+**2. Try it without a SurveyCTO account.** `ctoapi` comes with a small practice server that runs on your own computer. Nothing leaves your machine.
 
 ```stata
 ctoapi_mock start
@@ -32,67 +44,131 @@ ctoapi data household, clear
 ctoapi_mock stop
 ```
 
-The guides use the forms of this practice server (`household`, `fieldwork`, `secure_form`), so you can run most of their examples as they are.
+The fourth line downloads three made-up household interviews and prints a short summary of them.
+
+**3. Read guides 1 to 3 below.** They take you from logging in to a daily fieldwork check.
+
+For the full reference, type `help ctoapi` in Stata.
+
+## What it looks like with your own survey
+
+The shortest version is two lines:
+
+```stata
+ctoapi connect, credentials("C:/Users/me/secrets/scto.txt")
+ctoapi sync household_survey using hh.dta, clear
+```
+
+- **Line 1** logs in, using a small text file that holds your login (so your password is not written in your code).
+- **Line 2** downloads the answers of the form called `household_survey` into the file `hh.dta`. Run it again tomorrow and it adds only the new answers.
+
+Add two options and the same line also labels the data and checks the fieldwork:
+
+```stata
+ctoapi sync household_survey using hh.dta, clear xlsform(server) enumerator(enum_id)
+```
+
+- `xlsform(server)` reads the questionnaire from the server and puts each question's text on its variable, so you see "Age of household head" instead of `q12`.
+- `enumerator(enum_id)` says which variable holds the interviewer's ID (an enumerator is the person who conducts the interviews). The summary then shows each interviewer's work separately.
 
 ## Guides
 
-Each guide is a short page built around one job. It shows the commands, what Stata prints, what each line of the output means, and what you would do with it.
+Each guide is one short page about one job. It shows the commands, what Stata prints, what each line of that output means, and what you would do next.
 
 | # | Guide | What you will be able to do |
 |---|---|---|
-| 1 | [Connect](docs/01-connect.md) | Log in with a credentials file, the login window, or a password |
-| 2 | [Download submissions](docs/02-download.md) | Get a form's data, choose a layout, read the summary |
-| 3 | [Monitor a survey in the field](docs/03-monitoring.md) | Daily update, progress to target, duplicates, short interviews, enumerators |
-| 4 | [Labels and the questionnaire](docs/04-labels-and-forms.md) | Label data from the form, make a codebook, see which questions depend on which |
-| 5 | [Repeat groups](docs/05-repeat-groups.md) | Household members, plots and other repeated questions, linked to their parents |
-| 6 | [Photos and other files](docs/06-attachments.md) | Download attachments with readable names, sorted into folders |
-| 7 | [Interview quality](docs/07-quality.md) | Time spent per question, enumerator comments, sensor readings |
-| 8 | [Dates, times and time zones](docs/08-time-zones.md) | Turn server times (UTC) into local times |
-| 9 | [Server datasets](docs/09-server-datasets.md) | Publish and update case lists and other lookup data from Stata |
-| 10 | [Users and server settings](docs/10-users-and-admin.md) | List, create and change users, roles and settings |
-| 11 | [Save copies and share](docs/11-export.md) | Export to CSV, Excel, JSON and Stata files |
-| 12 | [When something goes wrong](docs/12-troubleshooting.md) | What each error means and what to do |
+| 0 | [Words you will meet](docs/00-words.md) | Look up any term used on these pages |
+| 1 | [Connect](docs/01-connect.md) | Log in to your server |
+| 2 | [Download submissions](docs/02-download.md) | Get a form's answers into Stata and read the summary |
+| 3 | [Monitor a survey in the field](docs/03-monitoring.md) | A daily update: progress, duplicates, short interviews, each interviewer |
+| 4 | [Labels and the questionnaire](docs/04-labels-and-forms.md) | Show the question text on each variable; make a codebook |
+| 5 | [Repeat groups](docs/05-repeat-groups.md) | Work with questions asked several times, such as one set per household member |
+| 6 | [Photos and other files](docs/06-attachments.md) | Download photos with readable names, sorted into folders |
+| 7 | [Interview quality](docs/07-quality.md) | See how long each question took, and read interviewers' comments |
+| 8 | [Dates, times and time zones](docs/08-time-zones.md) | Turn the server's clock into your local time |
+| 9 | [Server datasets](docs/09-server-datasets.md) | Publish and update lists that your forms read |
+| 10 | [Users and server settings](docs/10-users-and-admin.md) | List, create and change users |
+| 11 | [Save copies and share](docs/11-export.md) | Save the data as Excel, CSV or Stata files |
+| 12 | [When something goes wrong](docs/12-troubleshooting.md) | What each error message means and what to do |
 
-Ready-to-edit do-files are in [`examples/`](examples).
+Do-files you can copy and edit are in [`examples/`](examples).
 
-## What it covers
+## The commands
+
+**The ones most people need**
 
 | Command | What it does |
 |---|---|
-| `ctoapi connect`, `ctoapi login` | Log in from a credentials file, a login window, or a username and password |
-| `ctoapi data` | Download submissions in any of SurveyCTO's layouts, also from encrypted forms |
-| `ctoapi sync` | Keep a `.dta` file up to date: each run adds only what is new |
-| `ctoapi form` | Read a questionnaire into a codebook; label data from it |
-| `ctoapi attachments` | Download photos, audio and other files, named and sorted the way you choose |
-| `ctoapi paradata`, `comments`, `sensors` | Time per question, enumerator comments, sound, light and movement readings |
-| `ctoapi rezone` | Local-time copies of date and time variables |
-| `ctoapi list` | Forms, datasets, groups, teams, roles, users, workflow profiles |
-| `ctoapi dataset`, `ctoapi record` | Create, fill, update and read server datasets and single records |
-| `ctoapi users`, `role`, `workflow` | Manage users, roles and workflow profiles |
-| `ctoapi ai` | Start and follow AI transcription and translation runs |
-| `ctoapi server`, `ctoapi request` | Server settings, and any other API request |
+| `ctoapi connect` or `ctoapi login` | Log in |
+| `ctoapi data` | Download a form's answers |
+| `ctoapi sync` | Keep one data file up to date; each run adds only what is new |
+| `ctoapi attachments` | Download photos and other files |
+| `ctoapi form` | Read the questionnaire, to label data or make a codebook |
 
-It covers every operation in SurveyCTO's published REST API (Server API version 1: 7 operations; version 2: 46 operations, as of November 2026), plus what SurveyCTO's own `scto` Stata package does.
+**The rest**
+
+| Command | What it does |
+|---|---|
+| `ctoapi paradata`, `comments`, `sensors` | Time per question, interviewers' comments, sound, light and movement readings |
+| `ctoapi rezone` | Local-time copies of date and time variables |
+| `ctoapi list` | Lists of forms, datasets, groups, teams, roles and users |
+| `ctoapi dataset`, `ctoapi record` | Create, fill, update and read server datasets |
+| `ctoapi users`, `role`, `workflow` | Manage users, roles and workflow profiles |
+| `ctoapi ai` | Start and follow AI transcription and translation |
+| `ctoapi server`, `ctoapi request` | A server setting, and any other request the API accepts |
+
+## How it compares with other packages
+
+There are good packages for other languages, and SurveyCTO publishes its own for Stata. The right one is usually the one for the program you already work in. This table shows what each does, from its public documentation as read on 29 November 2026. "No" means the documentation does not describe it; please open an issue if something here is out of date.
+
+| | **ctoapi** (Stata) | [scto](https://github.com/surveycto/scto) (Stata, by SurveyCTO) | [rsurveycto](https://github.com/agency-fund/rsurveycto) (R) | [ctoclient](https://github.com/GutUrago/ctoclient) (R) | [pysurveycto](https://github.com/IDinsight/surveycto-python) (Python) |
+|---|---|---|---|---|---|
+| Download a form's answers | Yes | Yes | Yes | Yes | Yes |
+| Encrypted forms | Yes | Yes | Yes | Yes | Yes |
+| Only answers after a date you give | Yes | Yes | Yes | Yes | Yes |
+| Keep a saved file up to date by itself (works out what is new and adds it) | Yes | No | No | No | No |
+| Photos and other attached files | Yes | Yes | Yes | Yes | Yes |
+| Readable names for those files | Yes, while downloading | Yes, as copies afterwards | No | No | No |
+| Read the questionnaire | Yes | No | Yes | Yes | Yes |
+| Label the data from the questionnaire | Yes | No (SurveyCTO offers a separate do-file for this) | Joins question text to the answers, in long layout | Writes a Stata do-file that labels | No |
+| Monitoring summary of fieldwork | Yes | No | No | No | No |
+| Time spent on each question | Yes | No | No | No | No |
+| Sensor readings | Yes | Yes | No | No | No |
+| Local times | Yes | Yes | No | No | No |
+| Download a server dataset | Yes | No | Yes | Yes | Yes |
+| Create and delete server datasets | Yes | No | No | Yes | No |
+| Upload rows to a server dataset | Yes | No | Yes (marked experimental) | Yes | No |
+| Read, add or change one record of a dataset | Yes | No | No | No | No |
+| List users, roles, groups and teams | Yes | No | Forms, datasets and groups | Yes | Forms only |
+| Create, change and delete users | Yes | No | No | No | No |
+| Workflow profiles | Yes | No | No | No | No |
+| AI transcription and translation | Yes | No | No | No | No |
+
+Versions read: rsurveycto 0.2.6, ctoclient 0.1.0, and the `scto` and pysurveycto pages as they stood on that day.
+
+Things the others do that `ctoapi` does not: `ctoclient` can fetch a printable copy of a form and a mail-merge template. And of course `rsurveycto` and `ctoclient` put the data straight into R, and `pysurveycto` into Python. If you work in R or Python, use those.
 
 ## How it treats your data
 
-- **Encrypted connection, always.** TLS 1.2 or newer, with the server's certificate checked. Your login is sent only to your own server.
-- **Your password stays out of sight.** With a credentials file or the login window it never appears in a do-file, a log or the Results window.
-- **Clean by default.** A command leaves only what you asked for: no stray variables, frames or temporary files.
-- **Numbers you can check.** The help file says exactly how each figure in the summaries is calculated and how it compares with SurveyCTO's own.
-- **Careful with types.** IDs with leading zeros stay text, dates become Stata dates, long answers are kept whole.
+- **The connection is always encrypted** (scrambled so that nobody in between can read it), and `ctoapi` checks the server's identity before sending your login. Your login is sent only to your own server.
+- **Your password can stay out of sight.** With a credentials file or the login window it never appears in your code, in a log, or on screen.
+- **It leaves no mess.** A command leaves behind only what you asked for.
+- **You can check its numbers.** The help file says how each figure in the summaries is worked out.
+- **It is careful with what arrives.** An ID such as `001` stays `001`, dates become real dates, and long answers are kept whole.
 
-See "Data security" in `help ctoapi` for the details and for what `ctoapi` cannot control.
+`help ctoapi` has a section called "Data security" with the details, including what `ctoapi` cannot protect for you.
 
-## What has been tested
+## For careful users and developers
+
+### What has been tested
 
 - **Tested:** Windows with StataNow 19.5 and Java 21: 346 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
-- **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, workflow profiles, AI runs, the line-break setting, access-token login; sensor files from a real phone; device-clock time zones on phones; form definitions for accounts that use single sign-on.
+- **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, workflow profiles, AI runs, the line-break setting, logging in with an access token; sensor files from a real phone; local times taken from a phone's own clock; reading the questionnaire for accounts that sign in through another service.
 - **Known limits:** listed under "What has been tested" in `help ctoapi`.
 
 If you try one of the untested items, please [open an issue](https://github.com/fahad-mirza/ctoapi/issues) and say what happened, whether it worked or not.
 
-## In this repository
+### What is in this repository
 
 ```
 ado/         the package itself (what net install fetches)
@@ -100,12 +176,16 @@ docs/        the guides
 examples/    do-files to copy and edit
 test/        the automatic tests; they run against the practice server
 realserver/  test forms and a do-file for testing on your own SurveyCTO server
-java/        source code of the Java part, and its build script
+java/        source code of the part written in Java, and its build script
 release.sh   rebuilds the package from the source, with the same fingerprints
 CHANGELOG.md what changed in each version
 ```
 
 To run the tests yourself: download the repository, then in Stata `cd` to its folder and type `do test/ctoapi_test.do`. Nothing needs installing, and it takes about two minutes.
+
+### Checking that your copy is the published one
+
+Type `ctoapi version`. It shows a fingerprint of the program file (a long code that changes completely if the file changes at all) and tells you whether it matches the list that came with the package. The same fingerprint is printed on the [release page](https://github.com/fahad-mirza/ctoapi/releases). Anyone can also rebuild the program from the source code here and get the same fingerprint.
 
 ## About
 
