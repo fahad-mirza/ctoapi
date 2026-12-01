@@ -20,6 +20,8 @@ import java.util.Map;
  *   /forms/{id}/files               list of the form's files; needs the session
  *   /forms/{id}/file-attachment/4/download   the .xlsx (from /mock/formfile?path=...; household has one built in)
  *   /forms/{id}/design              form as JSON; needs the session and the token
+ *   /forms/{id}/printable, /forms/{id}/mail-merge-template   answer {"url":"/temp_download/<n>/<file>"}; a real server
+ *                                   (1 Dec 2026) wanted the session and the token for these, and the session for the link
  */
 public final class Console {
 
@@ -34,6 +36,9 @@ public final class Console {
     static final String TOKEN = "mocktoken";
     static final String SESSION = "sess-ok";
     static final List<String> FORMS = List.of("household", "secure_form", "longnames");
+    /** Temporary download links handed out: number -> whether the printable copy was asked with its rules. */
+    static final Map<String, Boolean> TEMP = new java.util.concurrent.ConcurrentHashMap<>();
+    static volatile long tempNo = 1796140000000L;
 
     static MockServer.Reply route(String method, String path, Map<String, String> q, byte[] body, Headers h) {
         String base = "http://localhost:" + MockServer.port();
@@ -62,6 +67,37 @@ public final class Console {
             if (ok) return r.h("Location", base + "/").h("Set-Cookie", "JSESSIONID=" + SESSION + "; Path=/; HttpOnly");
             return r.h("Location", base + "/login?error=1");
         }
+        if (path.startsWith("/temp_download/")) {
+            if (!session && !(basicFiles && basic)) return MockServer.err(403, "Forbidden");
+            String[] t = path.substring(15).split("/");
+            // a link works once here, stricter than the real server seen (1 Dec 2026), so a needless refetch fails a test
+            if (t.length != 2 || !TEMP.containsKey(t[0])) return MockServer.err(404, "Not found");
+            boolean withRules = TEMP.remove(t[0]);
+            String form = t[1].replaceAll("_(printable\\.zip|printable\\.html|template\\.docx)$", "");
+            try {
+                if (t[1].endsWith("_printable.zip") || t[1].endsWith("_printable.html")) {
+                    String page = "<html><head><title>" + form + "</title></head><body><h1>" + form + " (practice form)</h1>"
+                            + "<table><tr><th>Field</th><th>Question</th><th>Answer</th></tr>"
+                            + "<tr><td>hhid (required)</td><td>Household ID</td><td></td></tr>"
+                            + "<tr><td>age</td><td>Age of respondent"
+                            + (withRules ? " Response constrained to: . &gt;= 15 and . &lt;= 99" : "") + "</td><td></td></tr>"
+                            + "<tr><td>photo</td><td>Photo of dwelling"
+                            + (withRules ? " Question relevant when: ${consent} = 1" : "") + "</td><td></td></tr>"
+                            + "</table></body></html>";
+                    // a form with no attached files gets the page alone, not a zip
+                    if (t[1].endsWith("_printable.html")) return MockServer.text(page, "application/octet-stream");
+                    return new MockServer.Reply(200, zip(new String[] {form + "_printable.html", "images/hhlist.csv"},
+                            new String[] {page, "hhid,region\n001,North\n"}), "application/octet-stream");
+                }
+                String doc = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
+                        + "<w:body><w:p><w:r><w:t>Household ID (hhid)</w:t></w:r></w:p><w:p><w:r><w:instrText> MERGEFIELD hhid </w:instrText></w:r></w:p>"
+                        + "<w:p><w:r><w:t>Age of respondent (age)</w:t></w:r></w:p><w:p><w:r><w:instrText> MERGEFIELD age </w:instrText></w:r></w:p></w:body></w:document>";
+                return new MockServer.Reply(200, zip(new String[] {"[Content_Types].xml", "word/document.xml"},
+                        new String[] {"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>", doc}), "application/octet-stream");
+            } catch (java.io.IOException e) {
+                return MockServer.err(500, "could not build the file");
+            }
+        }
         if (!path.startsWith("/forms/")) return null;
         String[] s = path.substring(7).split("/");
         String id = URLDecoder.decode(s[0], StandardCharsets.UTF_8);
@@ -71,6 +107,17 @@ public final class Console {
             if (!basic && !session) return new MockServer.Reply(401, new byte[0], "text/plain").h("WWW-Authenticate", "Basic realm=\"mock\"");
             return MockServer.text("<?xml version=\"1.0\"?>\n<h:html xmlns=\"http://www.w3.org/2002/xforms\" xmlns:h=\"http://www.w3.org/1999/xhtml\">"
                     + "<h:head><model><instance><" + id + " id=\"" + id + "\" version=\"2611281\"/></instance></model></h:head></h:html>\n", "text/xml");
+        }
+        if (rest.equals("printable") || rest.equals("mail-merge-template")) {
+            // a real server refuses these without the security token (403 in a browser's address bar, 1 Dec 2026)
+            boolean ok = (session && token) || (basicFiles && basic);
+            if (!ok) return MockServer.err(403, "Forbidden");
+            String no = Long.toString(tempNo++);
+            TEMP.put(no, rest.equals("printable") && "on".equals(q.get("relevancies")) && "on".equals(q.get("constraints")));
+            // only household has an attached file (its household list), so only its printable copy is a zip
+            String ext = !rest.equals("printable") ? "_template.docx" : id.equals("household") ? "_printable.zip" : "_printable.html";
+            return MockServer.text("{\"url\":\"/temp_download/" + no + "/" + id + ext + "\"}",
+                    "application/json;charset=UTF-8");
         }
         boolean filesOk = session || (basicFiles && basic && (rest.equals("files") || rest.equals("file-attachment")));
         if (!filesOk) return MockServer.err(403, "Forbidden");
@@ -110,6 +157,20 @@ public final class Console {
                     "application/json");
         }
         return MockServer.err(404, "Not found");
+    }
+
+    static byte[] zip(String[] names, String[] texts) throws java.io.IOException {
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(bo)) {
+            for (int i = 0; i < names.length; i++) {
+                java.util.zip.ZipEntry e = new java.util.zip.ZipEntry(names[i]);
+                e.setTime(1767225600000L);   // a fixed date, so the same request gives the same bytes
+                z.putNextEntry(e);
+                z.write(texts[i].getBytes(StandardCharsets.UTF_8));
+                z.closeEntry();
+            }
+        }
+        return bo.toByteArray();
     }
 
     static Map<String, String> form(String body) {

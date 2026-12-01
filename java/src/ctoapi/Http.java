@@ -493,7 +493,7 @@ public final class Http {
             case 401: base = "login failed (error 401): check the username and password, or the access token"; break;
             case 403: base = "not allowed (error 403; your role or your SurveyCTO plan may not permit this)"; break;
             case 404: base = "not found (error 404)"; break;
-            case 409: base = "the server refused because this clashes with something already there (error 409)"; break;
+            case 409: base = "the server refused because of how things stand there now (error 409)"; break;
             case 412: base = "your role is not allowed to use the API (error 412); in the SurveyCTO console, turn on \"Allow server API access\" for the role"; break;
             default: base = "the server answered with error " + st;
         }

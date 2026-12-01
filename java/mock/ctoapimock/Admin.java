@@ -181,8 +181,31 @@ final class Admin {
 
     // ------------------------------------------------------------ workflow profiles
 
+    /** Whether the plan includes the screen-customising parts of workflow profiles (/mock/wfplan?premium=0 turns it off). */
+    static volatile boolean wfPremium = true;
+    /** A server that still uses default device configurations: every write gets 409 (/mock/wflegacy?on=1). */
+    static volatile boolean wfLegacy = false;
+
+    /** The sections of a config that only a plan with workflow profiles may change: all but mobile.setup. */
+    static List<String> premiumSections(Object config) {
+        List<String> out = new ArrayList<>();
+        Map<String, Object> c = Json.asObject(config);
+        if (c == null) return out;
+        for (Map.Entry<String, Object> e : c.entrySet()) {
+            if (e.getValue() == null || e.getValue() == Json.NULL) continue;
+            if (!e.getKey().equals("mobile")) { out.add(e.getKey()); continue; }
+            Map<String, Object> m = Json.asObject(e.getValue());
+            if (m != null) for (Map.Entry<String, Object> me : m.entrySet())
+                if (me.getValue() != null && me.getValue() != Json.NULL && !me.getKey().equals("setup") && !me.getKey().equals("device_settings"))
+                    out.add("mobile." + me.getKey());
+        }
+        return out;
+    }
+
     static MockServer.Reply profiles(String method, List<String> s, byte[] body) {
         synchronized (LOCK) {
+            if (wfLegacy && !method.equals("GET"))
+                return err(409, "This server still uses default device configurations. Switch it to workflow profiles first.");
             if (s.size() == 1) {
                 if (method.equals("GET")) return ok(new ArrayList<Object>(MockServer.profiles.values()));
                 if (method.equals("POST")) {
@@ -194,11 +217,14 @@ final class Admin {
                             return err(400, "A workflow profile with the name &#39;" + name + "&#39; already exists. Please choose a different name.");
                         }
                     }
+                    if (!wfPremium && !premiumSections(in.get("config")).isEmpty())
+                        return err(403, "Workflow profiles are not enabled on this server, so these sections cannot be changed: "
+                                + String.join(", ", premiumSections(in.get("config"))) + ".");
                     int id = MockServer.nextProfile++;
                     String now = Instant.now().toString();
                     LinkedHashMap<String, Object> p = Json.obj("id", new Json.Num(Integer.toString(id)), "name", name,
                             "description", in.get("description"), "config", in.getOrDefault("config", Json.obj()),
-                            "createdAt", now, "updatedAt", now, "version", new Json.Num("1"));
+                            "createdAt", now, "updatedAt", now, "version", new Json.Num("1"), "editable", true);
                     MockServer.profiles.put(id, p);
                     return MockServer.json(201, p);
                 }
@@ -237,9 +263,24 @@ final class Admin {
                         Map<String, Object> in = Json.asObject(Json.parse(utf8(body)));
                         String name = in.get("name") == null ? "" : Json.scalarText(in.get("name")).trim();
                         if (name.isEmpty()) return err(400, "Profile name is required.");
+                        // expectedVersion: refused when the stored profile has moved on since it was read
+                        Object ev = in.get("expectedVersion");
+                        if (ev != null && ev != Json.NULL && !Json.scalarText(ev).equals(Json.scalarText(p.get("version"))))
+                            return MockServer.json(409, Json.obj("error", Json.obj("code", new Json.Num("409"), "message",
+                                    "Workflow profile '" + Json.scalarText(p.get("name")) + "' has been changed since you opened it, so your changes were not saved. "
+                                    + "Reload it and make your changes again.", "responseObject", Json.obj("currentVersion", p.get("version")))));
+                        if (!wfPremium && !premiumSections(in.get("config")).isEmpty())
+                            return err(403, "Workflow profiles are not enabled on this server, so these sections cannot be changed: "
+                                    + String.join(", ", premiumSections(in.get("config"))) + ".");
                         p.put("name", name);
                         if (in.get("description") != null && in.get("description") != Json.NULL) p.put("description", in.get("description"));
-                        if (in.get("config") != null && in.get("config") != Json.NULL) p.put("config", in.get("config"));
+                        if (in.get("config") != null && in.get("config") != Json.NULL) {
+                            // a config with no mobile part keeps the stored mobile part (SurveyCTO 2.86)
+                            Map<String, Object> nc = Json.asObject(in.get("config"));
+                            Object keep = Json.get(p.get("config"), "mobile");
+                            if (nc != null && !nc.containsKey("mobile") && keep != null) nc.put("mobile", keep);
+                            p.put("config", in.get("config"));
+                        }
                         p.put("updatedAt", Instant.now().toString());
                         p.put("version", new Json.Num(Integer.toString(Integer.parseInt(Json.scalarText(p.get("version"))) + 1)));
                         return ok(p);

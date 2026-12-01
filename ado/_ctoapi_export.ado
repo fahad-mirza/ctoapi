@@ -1,4 +1,4 @@
-*! _ctoapi_export 1.4.13  30nov2026  Fahad Mirza
+*! _ctoapi_export 1.4.14  01dec2026  Fahad Mirza
 *! export(csv json xlsx dta) for ctoapi data / sync: CSV and JSON exactly as the server sends
 *! them, Excel and .dta written from the data just loaded (repeat-group frames as extra sheets).
 program define _ctoapi_export, rclass

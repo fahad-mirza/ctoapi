@@ -331,6 +331,36 @@ public final class SelfTest {
         check("wf delete", call("workflow", "sub=delete", "pid=1") == 0);
         check("list workflows", call("list", "what=workflows") == 0 && "0".equals(L("n")));
 
+        System.out.println("== workflow profiles as on SurveyCTO 2.86 (phone part, version guard, plan and legacy refusals)");
+        Path mcfg = tmp.resolve("profile_mobile.json");
+        Files.write(mcfg, ("{\"mobile\":{\"setup\":{\"form_ids\":[\"household\",\"fieldwork\"],\"include_cases_dataset\":true,"
+                + "\"extra_instructions\":\"Call your supervisor.\"}}}").getBytes(StandardCharsets.UTF_8));
+        check("wf create with a phone setup", call("workflow", "sub=create", "name=Phones", "config=" + mcfg) == 0
+                && "Phones".equals(L("name")) && "1".equals(L("version")));
+        String wid = L("id");
+        check("wf get returns id, name, version, editable", call("workflow", "sub=get", "pid=" + wid) == 0 && wid.equals(L("id"))
+                && "Phones".equals(L("name")) && "1".equals(L("version")) && "1".equals(L("editable"))
+                && SFIToolkit.log.toString().contains("phone setup: {res}2{txt} forms, with the cases dataset, with instructions"));
+        check("wf update with the right expected version", call("workflow", "sub=update", "pid=" + wid, "description=v2", "expectedversion=1") == 0
+                && "2".equals(L("version")));
+        check("wf update with a stale expected version is refused (409)", call("workflow", "sub=update", "pid=" + wid, "description=v3", "expectedversion=1") == 677
+                && SFIToolkit.log.toString().contains("has been changed since you opened it"));
+        check("wf update of web settings keeps the phone part", call("workflow", "sub=update", "pid=" + wid, "config=" + cfg) == 0
+                && call("workflow", "sub=get", "pid=" + wid) == 0 && L("config").contains("include_cases_dataset") && L("config").contains("2E7D32"));
+        mock("/mock/wfplan?premium=0");
+        check("plan without workflow profiles: web sections refused by name (403)", call("workflow", "sub=create", "name=Web", "config=" + cfg) == 672
+                && SFIToolkit.log.toString().contains("these sections cannot be changed: menu_config, theme_config"));
+        check("plan without workflow profiles: the phone setup is accepted", call("workflow", "sub=create", "name=Setup only", "config=" + mcfg) == 0);
+        String sid = L("id");
+        mock("/mock/wflegacy?on=1");
+        check("server on default device configurations: reading works", call("workflow", "sub=get", "pid=" + sid) == 0);
+        check("server on default device configurations: writing refused (409)", call("workflow", "sub=delete", "pid=" + sid) == 677
+                && SFIToolkit.log.toString().contains("still uses default device configurations"));
+        mock("/mock/wflegacy?on=0");
+        mock("/mock/wfplan?premium=1");
+        check("wf clean up", call("workflow", "sub=delete", "pid=" + sid) == 0 && call("workflow", "sub=delete", "pid=" + wid) == 0);
+        check("role: times shown in the usual format", call("role", "role=enumerator") == 0 && !SFIToolkit.log.toString().matches("(?s).*\\d{4}-\\d\\d-\\d\\dT\\d\\d:.*"));
+
         System.out.println("== ai");
         check("ai needs capability", call("ai", "sub=submit", "forms=household") == 198);
         check("ai translate needs language", call("ai", "sub=submit", "forms=household", "translatetext=1") == 198);
@@ -670,7 +700,32 @@ public final class SelfTest {
         check("fetch: unknown version lists the versions", call("formfetch", "form=household", "version=1") == 198
                 && SFIToolkit.log.toString().contains("2611281, 2611270"));
         check("fetch: unknown form", call("formfetch", "form=nosuch") == 601);
+        System.out.println("== printable copy and mail-merge template (the server's website route)");
+        Path pd = tmp.resolve("printable");
+        check("printable copy: unpacked into the folder", call("formdocs", "form=household", "what=printable", "saving=" + pd) == 0
+                && L("file").endsWith("/household_printable.html") && "2".equals(L("nfiles")) && "api".equals(L("route"))
+                && Files.exists(pd.resolve("household_printable.html")) && Files.exists(pd.resolve("images").resolve("hhlist.csv"))
+                && !new String(Files.readAllBytes(pd.resolve("household_printable.html")), StandardCharsets.UTF_8).contains("Response constrained to"));
+        check("printable copy: refuses to overwrite without replace", call("formdocs", "form=household", "what=printable", "saving=" + pd) == 602);
+        check("printable copy: rules, with replace", call("formdocs", "form=household", "what=printable", "rules=1", "saving=" + pd, "replace=1") == 0
+                && new String(Files.readAllBytes(pd.resolve("household_printable.html")), StandardCharsets.UTF_8).contains("Question relevant when"));
+        check("mail-merge template: a Word file", call("formdocs", "form=household", "what=mailmerge", "saving=" + pd) == 0
+                && L("file").endsWith("/household_template.docx") && "1".equals(L("nfiles"))
+                && Files.readAllBytes(pd.resolve("household_template.docx"))[0] == 'P');
+        check("mail-merge template: refuses to overwrite without replace", call("formdocs", "form=household", "what=mailmerge", "saving=" + pd) == 602);
+        check("printable copy: unknown form", call("formdocs", "form=nosuch", "what=printable", "saving=" + pd) == 601);
+        Path pd1 = tmp.resolve("printable_page");
+        check("printable copy of a form with no attached files: the page alone, saved as one file",
+                call("formdocs", "form=longnames", "what=printable", "saving=" + pd1) == 0 && "1".equals(L("nfiles"))
+                && L("file").endsWith("/longnames_printable.html")
+                && new String(Files.readAllBytes(pd1.resolve("longnames_printable.html")), StandardCharsets.UTF_8).startsWith("<html>"));
+        check("printable copy: looksLikePage tells a page from other bytes", ServerForm.looksLikePage("\n <html>".getBytes(StandardCharsets.UTF_8))
+                && ServerForm.looksLikePage(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, '<'}) && !ServerForm.looksLikePage("{\"error\":1}".getBytes(StandardCharsets.UTF_8))
+                && !ServerForm.looksLikePage(new byte[0]));
         mock("/mock/consoleonly?on=1");
+        ServerForm.forget();
+        check("printable copy: falls back to the website login and its security token",
+                call("formdocs", "form=household", "what=printable", "saving=" + tmp.resolve("printable2")) == 0 && "console".equals(L("route")));
         ServerForm.forget();
         check("fetch: falls back to the console login", call("formfetch", "form=secure_form") == 0 && "console".equals(L("route")));
         check("form ID: codebook from the server", call("form", "file=" + L("file")) == 0 && "household".equals(L("form_id")));
@@ -787,6 +842,7 @@ public final class SelfTest {
                 && ServerForm.inMemory("server:household:2611281") == null
                 && Probe.user == null && Probe.pass == null && !Session.isConnected() && Session.tls == null);
         check("disconnected: form fetch refused", call("formfetch", "form=household") == 198);
+        check("disconnected: printable copy refused", call("formdocs", "form=household", "what=printable") == 198);
         call("connect", "server=" + base, "username=tester", "password=secret", "ratelimit=100000");
         int dl2 = ctoapimock.Console.downloads;
         check("download link on another server refused", call("formfetch", "form=household", "version=2611281") == 672
@@ -825,7 +881,7 @@ public final class SelfTest {
         Path abc = tmp.resolve("abc.txt");
         Files.write(abc, "abc".getBytes(StandardCharsets.UTF_8));
         check("SHA-256 of a known text", Safety.sha256(abc).equals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
-        check("version reports Java and allowed versions", call("version") == 0 && "1.4.13".equals(L("version"))
+        check("version reports Java and allowed versions", call("version") == 0 && "1.4.14".equals(L("version"))
                 && "TLSv1.3 TLSv1.2".equals(L("tls_allowed")) && L("java") != null);
         // credentials never printed
         check("password never in output", call("connect", "server=" + base, "username=tester", "password=secret", "verbose=1") == 0

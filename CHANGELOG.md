@@ -2,6 +2,24 @@
 
 The newest version is first.
 
+## 1.4.14
+
+For SurveyCTO 2.86 (30 November 2026), which changed workflow profiles. The API still has 53 operations; none was added or removed.
+
+- **Workflow profiles tested on a real server**, all eight operations. Before 2.86 the trial server refused them.
+- **Workflow profiles, as they are from 2.86:** a profile now has a web part and a phone part. `ctoapi workflow get` shows the phone setup and who sent the device settings, says when a profile is read-only for you, and returns `r(id)`, `r(name)`, `r(version)` and `r(editable)`. `create` and `update` return the name and version too.
+- **New option `expectedversion(#)`** on `ctoapi workflow update`: the server refuses the update if someone else changed the profile after the version you read.
+- **New: a printable copy of a questionnaire and a Word mail-merge template**, with `ctoapi form formid, printable [rules]` and `ctoapi form formid, mailmerge [groupnames]`, saved in `saving(folder)`. These come from the server's website, not from one of the 53 published operations.
+- `ctoapi role` shows "Created on" as a readable time, like every other time.
+- The sentence in front of the server's words for error 409 now reads "the server refused because of how things stand there now", which also fits a profile that is still in use.
+- Help, README and guides: what every plan can do with workflow profiles (the phone setup and device settings) and what needs a plan that includes them; the comparison table re-read against `ctoclient` 0.2.3.
+- The practice server knows the phone part of a profile, the version check and the two refusals, and hands out a small printable copy and template.
+- Tested: 377 of 377 checks on the practice server and 95 of 95 on a real server (SurveyCTO 2.86). The printable copy and the Word template that `ctoapi` saved from the real server were opened and checked, with and without `rules` and `groupnames`.
+- `groupnames` checked on a form with groups of its own (`realserver/ctoapi_test_groups.xlsx`): the group names go in front joined by hyphens, the outer group first (`household-dwelling-owns_home`, `meta-instanceID`); questions inside repeat groups are not in the template.
+- A third fault, found on the real server before release: the printable copy of a form with no attached files could not be saved (error 404), because the server sends such a form's page alone and not a zip file. `ctoapi` now saves the page as it comes.
+- Two faults found while reading the test logs were corrected before release: `ctoapi form formid, rules` without `printable` now says "rules goes with printable" (it said "printable or mailmerge"), and the note of `workflow update` with `config()` is shown only after the server has accepted the change.
+- From this version on, the README carries a short "What is new" section and, at its end, a version history (added, changed, fixed, removed, tested).
+
 ## 1.4.13
 
 - **The practice data now has two questions with numbered answer choices**, `consent` (1 = Yes, 0 = No) and `main_crop` (1 = Maize, 2 = Rice, 3 = Wheat). With `xlsform(server)` the practice `household` form now shows value labels (answers that read as words) as well as variable labels. Only the practice server changed; nothing changes on a real server.

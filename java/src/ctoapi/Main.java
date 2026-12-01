@@ -107,6 +107,7 @@ public final class Main {
     public static int applyform(String[] a) { return run(a, CmdForm::apply); }
     public static int formprobe(String[] a) { return run(a, Probe::run); }
     public static int formfetch(String[] a) { return run(a, ServerForm::run); }
+    public static int formdocs(String[] a) { return run(a, ServerForm::docs); }
 
     public static int version(String[] a)   { return run(a, Safety::version); }
     public static int pathcheck(String[] a) { return run(a, Safety::pathcheck); }

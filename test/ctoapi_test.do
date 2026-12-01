@@ -82,6 +82,25 @@ program define outck
     ck `"`label'"' `found' == 1
 end
 
+* outno "label" "text" : command  -- the opposite of outck: what the command printed must NOT contain the text
+capture program drop outno
+program define outno
+    gettoken label 0 : 0
+    gettoken want 0 : 0
+    gettoken colon 0 : 0
+    tempfile lg
+    local ls = c(linesize)
+    capture log close ct_out
+    set linesize 255
+    quietly log using `"`lg'"', text replace name(ct_out)
+    capture noisily `macval(0)'
+    global ct_orc = _rc
+    quietly log close ct_out
+    set linesize `ls'
+    mata: st_local("found", strofreal(strpos(stritrim(invtokens(cat(st_local("lg"))', " ")), st_local("want")) > 0))
+    ck `"`label'"' `found' == 0
+end
+
 * scratch folder for test files, in Stata's temporary directory
 local tmp = subinstr(`"`c(tmpdir)'"', "\", "/", .)
 if !inlist(substr(`"`tmp'"', -1, 1), "/", "\") local tmp `"`tmp'/"'
@@ -130,7 +149,7 @@ ctoapi request POST /mock/reset, noshow
 ctoapi status
 ck "status" r(connected) == 1
 ctoapi version
-ck "version" "`r(version)'" == "1.4.13"
+ck "version" "`r(version)'" == "1.4.14"
 
 * ---------------------------------------------------------------- list
 ctoapi list forms, clear
@@ -522,6 +541,36 @@ ctoapi workflow delete `pid', confirm
 ctoapi workflow list, clear
 ck "no profiles left" r(N) == 0
 
+* SurveyCTO 2.86: the phone part of a profile, the version guard, and the server's two refusals
+quietly file open `fh' using `"`tmp'/profile_mobile.json"', write text replace
+file write `fh' `"{"mobile":{"setup":{"form_ids":["household","fieldwork"],"include_cases_dataset":true}}}"' _n
+file close `fh'
+ctoapi workflow create, name("Phones") config(`"`tmp'/profile_mobile.json"')
+local pid2 = r(id)
+ck "workflow create returns the name and version" "`r(name)'" == "Phones" & "`r(version)'" == "1"
+outck "workflow get shows the phone setup" "phone setup: 2 forms, with the cases dataset" : ctoapi workflow get `pid2'
+ctoapi workflow get `pid2'
+ck "workflow get returns id, name, version and editable" "`r(id)'" == "`pid2'" & "`r(name)'" == "Phones" & "`r(version)'" == "1" & r(editable) == 1
+ctoapi workflow update `pid2', description("second") expectedversion(1)
+ck "update based on the current version goes through" "`r(version)'" == "2"
+outck "update based on an old version is refused, with the reason" "has been changed since you opened it" : ctoapi workflow update `pid2', description("third") expectedversion(1)
+ck "... and the return code is 677" $ct_orc == 677
+capture noisily ctoapi workflow get `pid2', expectedversion(1)
+ck "expectedversion() goes with update only" _rc == 198
+ctoapi request POST /mock/wfplan, query("premium=0") noshow
+outck "plan without workflow profiles: the server names the locked parts" "these sections cannot be changed: menu_config, theme_config" : ctoapi workflow create, name("Web") config(`"`tmp'/profile.json"')
+ck "... and the return code is 672" $ct_orc == 672
+outno "a refused change of settings is not followed by the note about replacing them" "replaced the stored web settings" : ctoapi workflow update `pid2', config(`"`tmp'/profile.json"')
+ck "... and that update was refused (672)" $ct_orc == 672
+ctoapi request POST /mock/wfplan, query("premium=1") noshow
+outck "an accepted change of settings is followed by the note about replacing them" "replaced the stored web settings" : ctoapi workflow update `pid2', config(`"`tmp'/profile.json"')
+ctoapi request POST /mock/wflegacy, query("on=1") noshow
+outck "server still on default device configurations: changes are refused" "still uses default device configurations" : ctoapi workflow delete `pid2', confirm
+ctoapi request POST /mock/wflegacy, query("on=0") noshow
+ctoapi workflow delete `pid2', confirm
+ctoapi workflow list, clear
+ck "no profiles left after the 2.86 checks" r(N) == 0
+
 * ---------------------------------------------------------------- AI batches
 capture noisily ctoapi ai submit, forms(household) translatetext
 local rc = _rc
@@ -762,10 +811,41 @@ ctoapi sync household using `"`tmp'/hh_sync4"', clear xlsform(server) nosummary
 ctoapi sync household using `"`tmp'/hh_sync4"', clear nosummary
 local l : variable label age
 ck "sync: the server's form applied again on later runs" `"`l'"' == "Age of respondent"
+* a printable copy of the questionnaire and a mail-merge template (from the server's website, not the published API)
+ctoapi form household, printable saving(`"`tmp'/print"')
+local pf `"`r(file)'"'
+local pn = r(nfiles)
+local pr `"`r(route)'"'
+capture confirm file `"`pf'"'
+ck "printable copy: the page is saved" _rc == 0 & `pn' == 2 & "`pr'" == "api" & strpos(`"`pf'"', "household_printable.html") > 0
+capture confirm file `"`tmp'/print/images/hhlist.csv"'
+ck "printable copy: the form's attached file comes with it" _rc == 0
+capture noisily ctoapi form household, printable saving(`"`tmp'/print"')
+ck "printable copy: nothing is overwritten without replace" _rc == 602
+outck "printable copy with rules: the message says so" "with skip rules and answer checks" : ctoapi form household, printable rules saving(`"`tmp'/print"') replace
+ctoapi form household, mailmerge saving(`"`tmp'/print"')
+local mf `"`r(file)'"'
+capture confirm file `"`mf'"'
+ck "mail-merge template: a Word file is saved" _rc == 0 & strpos(`"`mf'"', "household_template.docx") > 0
+outck "rules without printable: the message names printable" "rules goes with printable:" : ctoapi form household, rules
+ck "rules goes with printable" $ct_orc == 198
+outck "groupnames without mailmerge: the message names mailmerge" "groupnames goes with mailmerge:" : ctoapi form household, groupnames
+capture noisily ctoapi form using `"`hf'"', printable
+ck "printable needs a form ID, not a file" _rc == 198
+capture noisily ctoapi form household, printable mailmerge
+ck "printable and mailmerge: one at a time" _rc == 198
+* a form with no attached files: the server sends the page alone, not a zip (seen on a real server)
+capture noisily ctoapi form longnames, printable saving(`"`tmp'/print_page"')
+local p1rc = _rc
+local p1n = r(nfiles)
+capture confirm file `"`tmp'/print_page/longnames_printable.html"'
+ck "printable copy of a form with no attached files: one page, saved as it came" `p1rc' == 0 & _rc == 0 & `p1n' == 1
 * a server that wants the web-console login for form files
 ctoapi request POST /mock/consoleonly, query("on=1") noshow
 ctoapi form secure_form, clear nosummary
 ck "form ID: console login when the API login is refused" "`r(route)'" == "console" & r(N) == 26
+ctoapi form household, printable saving(`"`tmp'/print2"')
+ck "printable copy: website login and its security token when the API login is refused" "`r(route)'" == "console"
 ctoapi request POST /mock/consoleonly, query("on=0") noshow
 
 * ---------------------------------------------------------------- data security
@@ -892,8 +972,8 @@ frame drop sens
 frame drop sdet
 
 * ---------------------------------------------------------------- every file and folder option, typed with ~ and \
-* (A 35th, save() of ctoapi login, needs its window: see ctoapi_login_test.do.)
-* Each of the 34 options that take a file or a folder is given the test folder written from the
+* (A 36th, save() of ctoapi login, needs its window: see ctoapi_login_test.do.)
+* Each of the 35 options that take a file or a folder is given the test folder written from the
 * home folder (~) with backslashes, e.g. ~\AppData\Local\Temp\ctoapi_test_1\key.pem, and must reach
 * the same file as the forward-slash path used everywhere else in this do-file.
 local P `"`bs'"'
@@ -988,6 +1068,9 @@ capture noisily ctoapi dataset get p_ds, clear raw(`"`P'\p_dsraw.csv"')
 capture confirm file `"`tmp'/p_dsraw.csv"'
 pck "dataset get raw()" _rc == 0
 capture ctoapi dataset delete p_ds, confirm
+capture noisily ctoapi form household, printable saving(`"`P'\p_print"')
+capture confirm file `"`tmp'/p_print/household_printable.html"'
+pck "form saving()" _rc == 0
 capture noisily ctoapi workflow create, name("Paths") config(`"`P'\profile.json"')
 local wid `"`r(id)'"'
 pck "workflow config()" _rc == 0 & `"`wid'"' != ""

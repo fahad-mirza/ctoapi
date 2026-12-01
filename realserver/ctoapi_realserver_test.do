@@ -189,6 +189,8 @@ if r(N) == 0 {
 }
 quietly count if formid == "`sform'"
 local has_secure = r(N) > 0
+quietly count if formid == "ctoapi_test_groups"
+local has_groups = r(N) > 0
 
 * ---------------------------------------------------------------- form definitions from the server (probe)
 * The REST API has no endpoint for form definitions. This tries two other routes on SurveyCTO servers:
@@ -710,6 +712,116 @@ foreach what in roles groups teams datasets workflows {
     capture noisily ctoapi list `what', clear
     if _rc info list `what' refused with r(`=_rc') (the plan or your role may not allow it)
     else info list `what': `r(N)'
+}
+
+* ---------------------------------------------------------------- workflow profiles (SurveyCTO 2.86 and later)
+* Makes one test profile and removes it. Nothing is attached to a role that has users: the attach test runs only
+* when a role with the ID ctoapi_test_role exists (make it on the Configure tab and give it to nobody).
+capture noisily ctoapi workflow list, clear
+if _rc {
+    info workflow profiles could not be listed, r(`=_rc') (an older server, the plan or your role); their tests were skipped
+}
+else {
+    local wf0 = r(N)
+    local wname "ctoapi test `stamp'"
+    capture noisily ctoapi workflow create, name("`wname'") description("made by the ctoapi test; safe to delete")
+    local wrc = _rc
+    local wid `"`r(id)'"'
+    ck "workflow: create a profile" `wrc' == 0 & `"`wid'"' != ""
+    if `wrc' {
+        info creating a workflow profile was refused with r(`wrc') (see the server's sentence above; a server that still uses default device configurations gives 677)
+    }
+    else {
+        capture noisily ctoapi workflow get `wid'
+        ck "workflow: get returns id, name and version" "`r(id)'" == "`wid'" & `"`r(name)'"' == "`wname'" & "`r(version)'" == "1"
+        info workflow get: editable = `r(editable)' (1 = you may change it)
+        capture noisily ctoapi workflow update `wid', description("changed by the test") expectedversion(1)
+        ck "workflow: update based on the current version" _rc == 0 & "`r(version)'" == "2"
+        capture noisily ctoapi workflow update `wid', description("should be refused") expectedversion(1)
+        local erc = _rc
+        ck "workflow: update based on an old version is refused" `erc' == 677
+        * the phone setup: SurveyCTO says this part works on every plan
+        tempname wfh
+        quietly file open `wfh' using `"`tmp'/wf_setup.json"', write text replace
+        file write `wfh' `"{"mobile":{"setup":{"form_ids":["`form'"],"include_cases_dataset":false,"extra_instructions":"ctoapi test"}}}"' _n
+        file close `wfh'
+        capture noisily ctoapi workflow update `wid', config(`"`tmp'/wf_setup.json"')
+        local src = _rc
+        if `src' info setting the phone setup (mobile.setup) was refused with r(`src')
+        else {
+            capture noisily ctoapi workflow get `wid'
+            ck "workflow: the phone setup is stored" strpos(`"`r(config)'"', "extra_instructions") > 0
+        }
+        * a web setting: needs a plan that includes workflow profiles
+        quietly file open `wfh' using `"`tmp'/wf_web.json"', write text replace
+        file write `wfh' `"{"ui_messages":{"empty_cases_message":"ctoapi test"}}"' _n
+        file close `wfh'
+        capture noisily ctoapi workflow update `wid', config(`"`tmp'/wf_web.json"')
+        local prc = _rc
+        if `prc' == 672 info web settings of a workflow profile are not enabled on this server (r(672)); phone setup and device settings work on every plan
+        else if `prc' == 0 info web settings of a workflow profile are enabled on this server
+        else info changing a web setting of a workflow profile gave r(`prc')
+        * attach, look up and detach, only on a role made for the test
+        capture noisily ctoapi list roles, clear
+        local hasrole = 0
+        capture confirm variable id
+        if !_rc {
+            quietly count if id == "ctoapi_test_role"
+            local hasrole = r(N) > 0
+        }
+        if !`hasrole' info no role with the ID ctoapi_test_role: attach, detach and role were not tested (make that role, with no users, to test them)
+        else {
+            capture noisily ctoapi workflow attach `wid', role(ctoapi_test_role)
+            ck "workflow: attach to the test role" _rc == 0
+            capture noisily ctoapi workflow role ctoapi_test_role
+            ck "workflow: the role reports its profile" "`r(id)'" == "`wid'"
+            capture noisily ctoapi workflow delete `wid', confirm
+            local drc = _rc
+            ck "workflow: a profile in use cannot be deleted" `drc' == 677
+            capture noisily ctoapi workflow detach, role(ctoapi_test_role)
+            ck "workflow: detach" _rc == 0
+            capture noisily ctoapi role ctoapi_test_role
+        }
+        capture noisily ctoapi workflow delete `wid', confirm
+        capture noisily ctoapi workflow list, clear
+        ck "workflow: the test profile is removed" r(N) == `wf0'
+    }
+}
+
+* ---------------------------------------------------------------- printable copy and mail-merge template
+* These two files come from the server's website, not from its published API.
+capture noisily ctoapi form `form', printable rules saving(`"`tmp'/print"')
+local prc = _rc
+local pfile `"`r(file)'"'
+local proute `"`r(route)'"'
+local pn `"`r(nfiles)'"'
+capture confirm file `"`pfile'"'
+ck "printable copy of `form' saved" `prc' == 0 & _rc == 0
+if `prc' == 0 info printable copy: `pn' file(s), login used: `proute' (api = the API login was enough, console = the website login was needed)
+else info printable copy refused with r(`prc')
+capture noisily ctoapi form `form', mailmerge saving(`"`tmp'/print"')
+local mrc = _rc
+local mfile `"`r(file)'"'
+local mroute `"`r(route)'"'
+capture confirm file `"`mfile'"'
+ck "mail-merge template of `form' saved" `mrc' == 0 & _rc == 0
+if `mrc' == 0 info mail-merge template: login used: `mroute'
+else info mail-merge template refused with r(`mrc')
+* Optional: the form ctoapi_test_groups (in this folder) has no attached files, so the server sends its
+* printable copy as one web page, not as a zip file. It also has groups of its own, for groupnames.
+if !`has_groups' info no form ctoapi_test_groups on the server: the printable copy of a form without attached files was not tested (upload ctoapi_test_groups.xlsx to test it)
+else {
+    capture noisily ctoapi form ctoapi_test_groups, mailmerge groupnames saving(`"`tmp'/print"')
+    local grc = _rc
+    capture confirm file `"`r(file)'"'
+    ck "form with groups: mail-merge template with group names saved" `grc' == 0 & _rc == 0
+    capture noisily ctoapi form ctoapi_test_groups, printable rules saving(`"`tmp'/print"')
+    local grc = _rc
+    local gfile `"`r(file)'"'
+    local gn `"`r(nfiles)'"'
+    capture confirm file `"`gfile'"'
+    ck "form without attached files: printable copy saved" `grc' == 0 & _rc == 0
+    if `grc' == 0 info printable copy of a form without attached files: `gn' file(s), saved as `gfile'
 }
 
 * ---------------------------------------------------------------- tidy up

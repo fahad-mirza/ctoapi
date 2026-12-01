@@ -294,7 +294,9 @@ public final class MockServer {
                 case "/mock/ratelimit": rateLimit = Integer.parseInt(q.getOrDefault("n", "30")); rateWindow = Long.parseLong(q.getOrDefault("window", "60000")); hits.clear(); break;
                 case "/mock/maxlimit": maxLimit = Integer.parseInt(q.getOrDefault("n", "1000")); break;
                 case "/mock/bigform": bigN = Integer.parseInt(q.getOrDefault("n", "10000")); bigK = Integer.parseInt(q.getOrDefault("k", "100")); break;
-                case "/mock/reset": reset(); maxLimit = 1000; failNext = 0; Console.basicFiles = true; Console.awayLink = false; break;
+                case "/mock/reset": reset(); maxLimit = 1000; failNext = 0; Console.basicFiles = true; Console.awayLink = false; Admin.wfPremium = true; Admin.wfLegacy = false; break;
+                case "/mock/wfplan": Admin.wfPremium = !"0".equals(q.getOrDefault("premium", "1")); break;
+                case "/mock/wflegacy": Admin.wfLegacy = "1".equals(q.getOrDefault("on", "1")); break;
                 case "/mock/failnext": failNext = Integer.parseInt(q.getOrDefault("n", "1")); break;
                 case "/mock/addsub": extra += Integer.parseInt(q.getOrDefault("n", "1")); break;
                 case "/mock/formfile": {

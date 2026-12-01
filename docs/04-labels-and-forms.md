@@ -224,4 +224,32 @@ char list water_source[]
 
 *Stata calls these notes "characteristics". They hold the question text, the question type, and the name the question and the column had in SurveyCTO. Real output from the practice server.*
 
+## A copy of the questionnaire for paper, and a Word template
+
+SurveyCTO's website can prepare two files for any form, and `ctoapi` can fetch them, so they too can be a line in a do-file.
+
+```stata
+* the questionnaire laid out for paper, with skip rules and answer checks
+ctoapi form household, printable rules saving("docs")
+
+* a Word template that turns each interview into one readable page
+ctoapi form household, mailmerge saving("docs")
+```
+
+```
+Printable copy of household saved, with skip rules and answer checks: C:/project/docs/household_printable.html
+(2 files; open the page in a web browser to print it, or in Word to edit it first)
+Mail-merge template of household saved: C:/project/docs/household_template.docx
+(a Word file with one fill-in field for each column of the data)
+```
+
+- **The printable copy** is one web page listing every question, its name and its answer choices. Teams send it to an ethics board, train enumerators with it, or keep it with the data. With `rules`, each question also shows when it is asked ("Question relevant when: ...") and which answers are accepted ("Response constrained to: ..."). The files attached to the form are saved next to the page.
+- **The mail-merge template** has one fill-in field per column of the data, labelled with the question. In Word, connect it to an exported data file (Mailings, Select Recipients) and Word makes one page per interview, which a supervisor can read or print without opening Stata.
+- With `groupnames`, a field that sits inside a group carries the group's name in front, joined by a hyphen, the outer group first. On a test form, `head_name` in the group `household` became `household-head_name`; `owns_home` in the group `dwelling`, which is itself inside `household`, became `household-dwelling-owns_home`; and `instanceID`, which SurveyCTO keeps in a group of its own called `meta`, became `meta-instanceID`. Use it when your exported data has group names in its column headings.
+- On the forms tested, the template had the columns of the main data only; questions inside repeat groups (such as each household member's name) were not in it, with or without `groupnames`.
+- A form with no attached files gets its printable copy as the page alone (1 file); a form with attached files gets the page and those files.
+- Nothing is overwritten unless you add `replace`. Without `saving()`, the files go to the current folder.
+
+These two files come from the server's website, not from one of the 53 operations of the published API. That means SurveyCTO could change them without notice, and they need a username and password (an access token or a single sign-on account cannot fetch them).
+
 Next: [Repeat groups](05-repeat-groups.md)

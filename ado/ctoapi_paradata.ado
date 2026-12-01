@@ -1,4 +1,4 @@
-*! ctoapi_paradata 1.4.13  30nov2026  Fahad Mirza
+*! ctoapi_paradata 1.4.14  01dec2026  Fahad Mirza
 *! ctoapi paradata textauditvar [if] [in], form() {clear|frame()|saving()} [enumerator() xlsform() rushed() key() id() keepfiles() replace nosummary]
 *! ctoapi paradata using folder, {clear|frame()|saving()} [xlsform() rushed() replace nosummary]
 *! Text audits stacked into one long dataset: one row per question visit, with the seconds on screen.

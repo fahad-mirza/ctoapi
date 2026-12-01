@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4.13  30nov2026}{...}
+{* *! version 1.4.14  01dec2026}{...}
 {vieweralsosee "javacall" "help javacall"}{...}
 {vieweralsosee "set httpproxy" "help netio"}{...}
 {viewerjumpto "Syntax" "ctoapi##syntax"}{...}
@@ -45,6 +45,7 @@ files, read the questionnaire, and manage server datasets, users and more
 {p 8 16 2}{cmd:ctoapi sync} {it:formid} {cmd:using} {it:file.dta} [{cmd:,} {opt rev:iew()} {opt key(file)} {opt id(varname)} {opt full} {opt clear} {it:form_options} {it:summary_options} {opt exp:ort()}]{p_end}
 {p 8 16 2}{cmd:ctoapi form} {cmd:using} {it:form.xlsx} [{cmd:,} {opt clear} {opt fr:ame(name)} {opt save(file)} {opt replace} {opt links()} {opt lev:els(#)} {opt lang:uage()} {opt nosum:mary}]{p_end}
 {p 8 16 2}{cmd:ctoapi form} {it:formid} [{cmd:,} {opt ver:sion(version)} {opt savef:orm(file.xlsx)} {it:options as above}]{p_end}
+{p 8 16 2}{cmd:ctoapi form} {it:formid}{cmd:,} {{opt print:able} [{opt rules}] | {opt mailm:erge} [{opt groupn:ames}]} [{opt savi:ng(folder)} {opt replace}]{p_end}
 {p 8 16 2}{cmd:ctoapi attachments} {it:mediavars} {ifin}{cmd:,} {opt form(formid)} {opt sav:ing(folder)} [{it:options}]{p_end}
 {p 8 16 2}{cmd:ctoapi rezone} [{varlist}]{cmd:,} {opt to(zone)} [{opt from(zone)} {opt suf:fix(text)} {opt replace}]{p_end}
 {p 8 16 2}{cmd:ctoapi paradata} {it:textauditvar} {ifin}{cmd:,} {opt form(formid)} {c -(}{opt clear}|{opt fr:ame(name)}|{opt sav:ing(file)}{c )-} [{it:options}]{p_end}
@@ -563,6 +564,8 @@ time of the run at the top right.
 
 {p 8 16 2}{cmd:ctoapi form} {cmd:using} {it:form.xlsx} [{cmd:,} {it:options}]{p_end}
 {p 8 16 2}{cmd:ctoapi form} {it:formid} [{cmd:,} {opt ver:sion(version)} {opt savef:orm(file.xlsx)} {it:options}]{p_end}
+{p 8 16 2}{cmd:ctoapi form} {it:formid}{cmd:,} {opt print:able} [{opt rules} {opt savi:ng(folder)} {opt replace}]{p_end}
+{p 8 16 2}{cmd:ctoapi form} {it:formid}{cmd:,} {opt mailm:erge} [{opt groupn:ames} {opt savi:ng(folder)} {opt replace}]{p_end}
 
 {pstd}
 {cmd:ctoapi form} reads a form definition (the questionnaire's Excel file) into a {it:codebook}: a dataset with
@@ -606,6 +609,30 @@ instead. Your role needs permission to see the form's design. Each version is do
 held in memory, not on disk ({opt saveform()} keeps a copy as a file, and its name is in {cmd:r(file)}). {cmd:r(versions)} lists the versions on the server, the one in
 use first; {cmd:r(server_version)} is the one read. These addresses are not part of SurveyCTO's documented API,
 so SurveyCTO could change them.
+
+{pstd}
+{bf:A printable copy and a mail-merge template.} SurveyCTO's website can prepare two files for a form (on the
+Design tab, under Download), and {cmd:ctoapi} can fetch both. They are not a codebook: nothing is loaded into
+Stata, the files are saved in {opt saving(folder)} (the current folder if you leave it out), and nothing is
+overwritten unless you add {opt replace}.{p_end}
+{phang2}o  {opt printable} saves the questionnaire laid out for paper: one web page
+({it:formid}{cmd:_printable.html}) with every question, its name and its answer choices, and next to it the
+files attached to the form, if it has any. Open the page in a web browser to print it, or in Word to edit it first. With
+{opt rules}, each question also shows when it is asked (its skip rule, also known as relevance) and which
+answers are accepted (its answer check, also known as constraint).{p_end}
+{phang2}o  {opt mailmerge} saves a Word file ({it:formid}{cmd:_template.docx}) with one fill-in field for
+each column of the data. Word's mail merge then turns each interview of an exported data file into one
+readable page. With {opt groupnames}, a field inside a group carries the group's name in front, joined by a
+hyphen, the outer group first: {cmd:owns_home} in the group {cmd:dwelling}, itself inside the group
+{cmd:household}, becomes {cmd:household-dwelling-owns_home}, and {cmd:instanceID} becomes
+{cmd:meta-instanceID}. Use it for data exported with group names in the column headings. On the forms
+tested, questions inside repeat groups were not in the template, with or without {opt groupnames}.{p_end}
+{pstd}
+{cmd:r(file)} is the saved page or Word file, {cmd:r(dir)} the folder, {cmd:r(nfiles)} the number of files
+saved and {cmd:r(route)} the login that worked. Like the form definition, these come from the server's
+website and not from one of the documented API operations, so SurveyCTO could change them, and they need a
+username and password: the website asks for its own login and a security code (token) that {cmd:ctoapi}
+gets for you, which an access token or a single sign-on account cannot do.{p_end}
 
 {pstd}
 The codebook has one row per item, with these variables: {cmd:row} (row in the survey sheet), {cmd:item_type}
@@ -1080,13 +1107,25 @@ as JSON; the result is the same.
 {title:Workflow profiles}
 
 {pstd}
-Workflow profiles change what users with a given role see when they fill in forms on the web (menus, labels,
-colours, how form-filling behaves). They need an Enterprise plan, SurveyCTO 2.84 or later, and a full
-administrator account.{p_end}
+A workflow profile sets what the users of a role see when they collect data, without changing what they are
+allowed to do. From SurveyCTO 2.86 a profile has two parts: a {it:web part} for forms filled in a browser
+(menus, labels, colours, how form-filling behaves) and a {it:phone part} (in the settings file: {cmd:mobile})
+for the SurveyCTO Collect app on Android and iOS, which also holds the {it:setup}: the forms and the case list a
+phone downloads when it is set up.{p_end}
+
+{pstd}
+{bf:What your server allows.} Two things work on every plan: the phone setup ({cmd:mobile.setup}) and the
+device settings, which are sent from a phone on the server's website and cannot be set through the API. All the
+other parts (the whole web part and the rest of the phone part) need a SurveyCTO plan that includes workflow
+profiles; without it the server refuses with error 403 and names the parts it will not change. Your role must
+be allowed to edit users (before 2.86: a full administrator), and you can change a profile only if you manage
+every role that uses it; {cmd:r(editable)} is 0 when you cannot. A server that still uses the older
+"default device configurations" lets you read profiles but refuses every change (error 409) until a full
+administrator switches it on the website's Collect tab; that switch cannot be undone.{p_end}
 
 {p 8 16 2}{cmd:ctoapi workflow get} {it:#}{p_end}
 {p 8 16 2}{cmd:ctoapi workflow create}{cmd:,} {opt name(text)} [{opt des:cription(text)} {opt config(file.json)}]{p_end}
-{p 8 16 2}{cmd:ctoapi workflow update} {it:#} [{cmd:,} {opt name()} {opt des:cription()} {opt config(file.json)}]{p_end}
+{p 8 16 2}{cmd:ctoapi workflow update} {it:#} [{cmd:,} {opt name()} {opt des:cription()} {opt config(file.json)} {opt expected:version(#)}]{p_end}
 {p 8 16 2}{cmd:ctoapi workflow delete} {it:#}{cmd:, confirm}{p_end}
 {p 8 16 2}{cmd:ctoapi workflow attach} {it:#}{cmd:,} {opt role(roleid)}{space 3}(use this profile for a role){p_end}
 {p 8 16 2}{cmd:ctoapi workflow detach}{cmd:,} {opt role(roleid)}{space 6}(stop using a profile for a role){p_end}
@@ -1094,8 +1133,21 @@ administrator account.{p_end}
 
 {pstd}
 {opt config()} is a JSON file with the profile's settings (or a whole profile with a {cmd:config} part); SurveyCTO's
-Workflow profiles guide lists the settings. On {cmd:update}, the new settings replace the stored ones completely, so
-include every setting you want to keep. A profile must be detached from all roles before it can be deleted.
+Workflow profiles guide lists the settings. A file for the phone setup alone, which every plan accepts, looks like
+this:{p_end}
+
+{phang2}{cmd:{c -(}"mobile": {c -(}"setup": {c -(}"form_ids": ["household", "follow_up"], "include_cases_dataset": true{c )-}{c )-}{c )-}}{p_end}
+
+{pstd}
+On {cmd:update}, what you leave out is kept: without {opt name()} the name stays, without {opt description()}
+the description stays, and without {opt config()} all settings stay. With {opt config()}, the new file replaces
+the stored web settings completely, so include every web setting you want to keep; the phone part is kept
+unless the file has a {cmd:mobile} part, and the device settings are always kept. {opt expectedversion(#)}
+protects against overwriting someone else's change: give the version you read ({cmd:r(version)} after
+{cmd:workflow get}), and the server refuses the update (error 409) if the profile has been changed since.
+A profile must be detached from all roles before it can be deleted. {cmd:workflow get}, {cmd:create},
+{cmd:update} and {cmd:role} return {cmd:r(id)}, {cmd:r(name)} and {cmd:r(version)}; {cmd:get} and {cmd:role}
+also return {cmd:r(editable)} and {cmd:r(config)}.{p_end}
 
 
 {marker ai}{...}
@@ -1192,12 +1244,17 @@ not been run yet, and what cannot be done at all. It is updated with every relea
 
 {pstd}{bf:Tested}{p_end}
 
-{phang2}o  On Windows with StataNow 19.5 and Java 21: 350 automatic checks of every command against the
+{phang2}o  On Windows with StataNow 19.5 and Java 21: 377 automatic checks of every command against the
 built-in test server, with every release.{p_end}
-{phang2}o  On a real SurveyCTO server (a trial account): 81 checks. Connecting; downloads in every format;
-{cmd:ctoapi sync}; photos and text audits, also from an encrypted form; form definitions and their earlier
-versions; local times; time per question; comments; creating, filling, searching and deleting a server
-dataset; reading users, roles and groups.{p_end}
+{phang2}o  On a real SurveyCTO server (a trial account, SurveyCTO 2.86): 95 checks. Connecting; downloads in
+every format; {cmd:ctoapi sync}; photos and text audits, also from an encrypted form; form definitions and
+their earlier versions; a printable copy (with and without {opt rules}) and a mail-merge template (with and
+without {opt groupnames}, also on a form with a group inside a group), the saved files opened and checked;
+the printable copy both of a form with attached files and of one without; local times; time per question; comments;
+creating, filling, searching and deleting a server dataset; reading users, roles and groups.{p_end}
+{phang2}o  Workflow profiles on that server: all eight operations (list, create, get, update, delete, attach
+to a role, detach, and asking which profile a role has), the version guard, the phone setup, and the server's
+refusals for a profile still in use and for parts the plan does not include.{p_end}
 {phang2}o  The login window on Windows, by hand: it opened in front of Stata, took a password with a
 {cmd:$} in it, connected to the test server and to a real server, showed the "login refused" line, saved a
 credentials file that then connected by itself, and Cancel left the earlier connection in place.{p_end}
@@ -1208,9 +1265,14 @@ release, outside Stata.{p_end}
 {pstd}{bf:Not yet tested} (expected to work){p_end}
 
 {phang2}o  Stata on a Mac or on Linux, and Stata 17 and 18 (the package is written for Stata 17 and newer).{p_end}
-{phang2}o  On a real server: creating, changing and deleting users; workflow profiles and AI runs (they need
-an Enterprise plan or AI credits); the server setting for line breaks; logging in with an access token.
-These are checked on the built-in test server only.{p_end}
+{phang2}o  On a real server: creating, changing and deleting users; AI runs (they need AI credits); the
+server setting for line breaks; logging in with an access token. These are checked on the built-in test
+server only.{p_end}
+{phang2}o  Workflow profiles on a real server whose plan includes them: the web part and the phone part other
+than the setup were refused on the server tested, as its plan does not include them. Also not seen: a server
+that still uses default device configurations, and a profile that is read-only for the user.{p_end}
+{phang2}o  A printable copy or a mail-merge template for accounts that sign in through another service
+(single sign-on).{p_end}
 {phang2}o  Sensor files recorded by a real phone. The statistics were checked against SurveyCTO's own test
 files, where every figure matched.{p_end}
 {phang2}o  Local times taken from the device's own clock ({opt timezone(varname)}) for interviews done on a
@@ -1324,7 +1386,9 @@ and {cmd:r(json)}, the server's full answer, for commands that change something.
 code, e.g. 200 ({cmd:request}, and any command the server refused); {cmd:r(urls)} ({cmd:server exports});
 {cmd:r(config)} ({cmd:workflow get}); {cmd:r(n_unmatched)}, {cmd:r(n_system)} (columns SurveyCTO adds itself),
 {cmd:r(n_valuelabels)}, {cmd:r(form_route)} and {cmd:r(form_server_version)} ({opt xlsform()});
-{cmd:r(route)}, {cmd:r(server_version)}, {cmd:r(versions)} and {cmd:r(file)} ({cmd:form} with a form ID).
+{cmd:r(route)}, {cmd:r(server_version)}, {cmd:r(versions)} and {cmd:r(file)} ({cmd:form} with a form ID);
+{cmd:r(file)}, {cmd:r(dir)}, {cmd:r(nfiles)} and {cmd:r(route)} ({cmd:form} with {opt printable} or
+{opt mailmerge}); {cmd:r(name)}, {cmd:r(version)} and {cmd:r(editable)} ({cmd:workflow}).
 
 
 {marker examples}{...}
@@ -1351,6 +1415,8 @@ code, e.g. 200 ({cmd:request}, and any command the server refused); {cmd:r(urls)
 {pstd}A codebook of the questionnaire, showing which fields depend on which, saved for the team{p_end}
 {phang2}{cmd:. ctoapi form using "household_survey.xlsx", clear save("codebook.xlsx") replace}{p_end}
 {phang2}{cmd:. ctoapi form household_survey, clear}{space 8}(the form in use on the server){p_end}
+{phang2}{cmd:. ctoapi form household_survey, printable rules saving("docs")}{space 3}(a copy to print, with skip rules){p_end}
+{phang2}{cmd:. ctoapi form household_survey, mailmerge saving("docs")}{space 8}(a Word template, one page per interview){p_end}
 {phang2}{cmd:. list variable link_type parentvar childvar if parentvar != "", noobs}{p_end}
 
 {pstd}Question text as variable labels{p_end}

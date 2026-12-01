@@ -1,4 +1,4 @@
-*! ctoapi_sensors 1.4.13  30nov2026  Fahad Mirza
+*! ctoapi_sensors 1.4.14  01dec2026  Fahad Mirza
 *! ctoapi sensors streamvars [if] [in], form() [quiet still moving ranges() sensors() saving() frame() clear replace detail() keepfiles() key() id() nocompare]
 *! ctoapi sensors using folder, {clear|frame()|saving()} [quiet still moving ranges() sensors() detail() replace]
 *! Sensor streams (light, sound level, sound pitch, movement) summarised per submission.

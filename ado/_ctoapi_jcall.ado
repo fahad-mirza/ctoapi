@@ -1,4 +1,4 @@
-*! _ctoapi_jcall 1.4.13  30nov2026  Fahad Mirza
+*! _ctoapi_jcall 1.4.14  01dec2026  Fahad Mirza
 *! Calls a ctoapi Java entry point and passes its results back as r()
 program define _ctoapi_jcall, rclass
     version 17
@@ -17,7 +17,7 @@ program define _ctoapi_jcall, rclass
         dupids versions frames unmatched file route                     ///
         sha256 jar java tls tls_cipher tls_allowed cert_subject cert_issuer  ///
         cert_root cert_expires inspection proxy truststore synced saved      ///
-        tzvars timezone sensorvars
+        tzvars timezone sensorvars name
     * the names Java set during this call
     local names `"`_ctoapi__names'"'
     foreach s of local names {

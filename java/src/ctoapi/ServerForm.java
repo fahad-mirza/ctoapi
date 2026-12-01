@@ -179,6 +179,158 @@ final class ServerForm {
         return res;
     }
 
+    // ------------------------------------------------------------------ printable copy and mail-merge template
+
+    /**
+     * Two files the server's website prepares for a form: a printable copy of the questionnaire (a .zip holding
+     * one web page, and the form's attached files) and a Word mail-merge template (.docx).
+     *
+     * Neither is one of the published API operations. The website asks GET /forms/{id}/printable?download=1 or
+     * /forms/{id}/mail-merge-template?type=2&groupnames=..., gets {"url":"/temp_download/<number>/<file>"} and then
+     * fetches that temporary link (seen on a real server, 1 Dec 2026: the first request needs the website session
+     * and its security token; the link needs the session). ctoapi tries its own login first and logs in the
+     * website's way when the server refuses.
+     */
+    static void docs(Args a) throws ApiException {
+        String form = a.need("form", "a form ID");
+        String what = a.need("what", "printable or mailmerge");
+        boolean printable = what.equals("printable");
+        String noun = printable ? "printable copy" : "mail-merge template";
+        if (!Session.isConnected()) throw new ApiException(0, "not connected to a SurveyCTO server; run ctoapi connect first", 198);
+        Tls.guard();
+        if (client == null) client = Http.newClient();
+        if (sessionFor != null && !sessionFor.equals(Session.baseUrl)) { cookies.clear(); token = null; sessionFor = null; }
+
+        String q = printable
+                ? "/printable?download=1" + (a.flag("rules") ? "&relevancies=on&constraints=on" : "")
+                : "/mail-merge-template?type=2&groupnames=" + (a.flag("groupnames") ? "true" : "false");
+        String url = Session.baseUrl + "/forms/" + seg(form) + q + "&t=" + System.currentTimeMillis();
+        // with a website session already open, the request carries it too, so the route counts as the website's
+        String route = token == null ? "api" : "console";
+        Probe.R r = get(url, true);
+        if (!hasLink(r)) {
+            if (r.status == 404) throw new ApiException(404, "form " + Out.smclSafe(form) + " is not on " + Out.smclSafe(Session.server), 601);
+            if (token == null) login();
+            r = get(url, false);
+            route = "console";
+        }
+        if (!hasLink(r)) {
+            if (r.status == 404) throw new ApiException(404, "form " + Out.smclSafe(form) + " is not on " + Out.smclSafe(Session.server), 601);
+            throw new ApiException(r.status, "the server did not prepare the " + noun + " of " + Out.smclSafe(form) + " (error " + r.status
+                    + "). This file comes from the server's website, not from its published API: your role may not allow it,"
+                    + " or the website may have changed. You can download it on the Design tab (Download)", 672);
+        }
+        String link = Json.getString(Json.parse(r.text()), "url");
+        if (link == null || link.isEmpty())
+            throw new ApiException(0, "the server gave no download link for the " + noun + " of " + Out.smclSafe(form), 601);
+        URI at = URI.create(abs(link));
+        if (!Session.sameServer(at))
+            throw new ApiException(0, "the server gave a download link on another address (" + Out.smclSafe(at.getHost())
+                    + "); ctoapi sends your login only to " + Out.smclSafe(Session.server) + ", so it did not download it", 672);
+        // The temporary link is fetched once, and again only when the server refused it for lack of a login. (A browser
+        // could fetch one link twice in one session, 1 Dec 2026; why an earlier build got 404 on a refetch is not known.)
+        Probe.R f = get(abs(link), token == null);
+        if ((f.status == 401 || f.status == 403 || f.status == 301 || f.status == 302) && token == null) {
+            login();
+            f = get(abs(link), false);
+            route = "console";
+        }
+        // A printable copy comes as a .zip (the page and the form's attached files) or, for a form with no
+        // attached files, as the page alone; a mail-merge template is a .docx, which is a zip inside.
+        boolean zipped = isXlsx(f);
+        // (a page that asks for a password is the website's login page, not the questionnaire)
+        boolean page = printable && !zipped && f.status == 200 && looksLikePage(f.body) && !f.text().contains("type=\"password\"");
+        if (!zipped && !page) throw new ApiException(f.status, "the server did not send the " + noun + " of " + Out.smclSafe(form)
+                + (f.status == 200 ? " in a form ctoapi knows (it sent " + f.body.length + " bytes that are neither a zip file"
+                        + (printable ? " nor a web page" : "") + ")" : " (error " + f.status + ")"), 672);
+
+        Path dir = Main.path(a.get("saving", ".")).toAbsolutePath().normalize();
+        boolean replace = a.flag("replace");
+        String name = link.substring(link.lastIndexOf('/') + 1);
+        int cut = name.indexOf('?');
+        if (cut >= 0) name = name.substring(0, cut);
+        name = name.replaceAll("[^A-Za-z0-9._-]", "_");
+        if (name.isEmpty() || name.startsWith(".")) name = form.replaceAll("[^A-Za-z0-9._-]", "_") + (!printable ? "_template.docx" : page ? "_printable.html" : "_printable.zip");
+        String main;
+        int n = 0;
+        try {
+            Files.createDirectories(dir);
+            if (!printable || page) {
+                // one file, saved as it came: the Word template, or the page of a form with no attached files
+                if (page && !name.toLowerCase().endsWith(".html") && !name.toLowerCase().endsWith(".htm"))
+                    name = name.replaceAll("\\.[A-Za-z0-9]+$", "") + ".html";
+                Path out = dir.resolve(name);
+                if (Files.exists(out) && !replace)
+                    throw new ApiException(0, "file " + slash(out) + " already exists; add replace to overwrite it", 602);
+                Files.write(out, f.body);
+                main = slash(out);
+                n = 1;
+            } else {
+                // unpack: the web page and the form's attached files, so the page can be opened as it is
+                Map<Path, byte[]> files = new LinkedHashMap<>();
+                long total = 0;
+                try (java.util.zip.ZipInputStream z = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(f.body))) {
+                    java.util.zip.ZipEntry e;
+                    while ((e = z.getNextEntry()) != null) {
+                        if (e.isDirectory()) continue;
+                        String en = e.getName().replace('\\', '/');
+                        Path out = dir.resolve(en).normalize();
+                        // a name that would land outside the chosen folder is never written
+                        if (en.startsWith("/") || en.contains("../") || en.contains(":") || !out.startsWith(dir))
+                            throw new ApiException(0, "the printable copy holds a file with an unsafe name (" + Out.smclSafe(en) + "); nothing was saved", 672);
+                        byte[] b = z.readAllBytes();
+                        total += b.length;
+                        if (total > 256L * 1024 * 1024) throw new ApiException(0, "the printable copy is larger than 256 MB; nothing was saved", 672);
+                        files.put(out, b);
+                    }
+                }
+                if (files.isEmpty()) throw new ApiException(0, "the printable copy of " + Out.smclSafe(form) + " came back empty", 601);
+                Path first = null;
+                for (Path out : files.keySet()) {
+                    String low = out.getFileName().toString().toLowerCase();
+                    if ((low.endsWith(".html") || low.endsWith(".htm")) && (first == null || out.getNameCount() < first.getNameCount())) first = out;
+                }
+                if (first == null) first = files.keySet().iterator().next();
+                if (!replace) for (Path out : files.keySet())
+                    if (Files.exists(out)) throw new ApiException(0, "file " + slash(out) + " already exists; add replace to overwrite it", 602);
+                for (Map.Entry<Path, byte[]> e : files.entrySet()) {
+                    if (e.getKey().getParent() != null) Files.createDirectories(e.getKey().getParent());
+                    Files.write(e.getKey(), e.getValue());
+                }
+                main = slash(first);
+                n = files.size();
+            }
+        } catch (IOException e) {
+            throw new ApiException(0, "could not save the " + noun + " to " + slash(dir) + ": " + e.getMessage(), 603);
+        }
+        Out.local("_ctoapi_file", main);
+        Out.local("_ctoapi_dir", slash(dir));
+        Out.local("_ctoapi_route", route);
+        Out.local("_ctoapi_nfiles", Integer.toString(n));
+        if (!Out.quiet) {
+            if (printable) {
+                Out.line("{txt}Printable copy of {res}" + Out.smclSafe(form) + "{txt} saved"
+                        + (a.flag("rules") ? ", with skip rules and answer checks" : "") + ": {browse \"" + main + "\"}");
+                Out.line("{txt}(" + n + " file" + (n == 1 ? "" : "s") + "; open the page in a web browser to print it, or in Word to edit it first)");
+            } else {
+                Out.line("{txt}Mail-merge template of {res}" + Out.smclSafe(form) + "{txt} saved: {browse \"" + main + "\"}");
+                Out.line("{txt}(a Word file with one fill-in field for each column of the data)");
+            }
+        }
+    }
+
+    static boolean hasLink(Probe.R r) { return r.status == 200 && r.text().contains("\"url\""); }
+
+    /** Whether the bytes begin like a web page: an optional byte-order mark and spaces, then a tag. */
+    static boolean looksLikePage(byte[] b) {
+        int i = 0;
+        if (b.length >= 3 && (b[0] & 0xFF) == 0xEF && (b[1] & 0xFF) == 0xBB && (b[2] & 0xFF) == 0xBF) i = 3;
+        while (i < b.length && (b[i] == ' ' || b[i] == '\n' || b[i] == '\r' || b[i] == '\t')) i++;
+        return i < b.length && b[i] == '<';
+    }
+
+    static String slash(Path p) { return p.toAbsolutePath().toString().replace('\\', '/'); }
+
     static Def def(Object o) {
         Map<String, Object> m = Json.asObject(o);
         if (m == null) return null;

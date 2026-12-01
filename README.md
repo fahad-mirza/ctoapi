@@ -35,9 +35,19 @@ ctoapi sync household using hh.dta, clear ///
 </tr>
 </table>
 
+## What is new in 1.4.14
+
+Since 1.4.13, for SurveyCTO 2.86 (released 30 November 2026):
+
+- **A printable copy of a questionnaire and a Word mail-merge template**, fetched with `ctoapi form formid, printable` and `ctoapi form formid, mailmerge`.
+- **Workflow profiles as they are from SurveyCTO 2.86**: the new phone part of a profile is shown, a profile can be protected against two people overwriting each other (`expectedversion()`), and all eight workflow commands have now been run on a real server.
+- **Clearer guidance** on what every SurveyCTO plan can do with workflow profiles and what needs a plan that includes them.
+
+The full list of what was added, changed and fixed is in [Version history](#version-history) at the end of this page.
+
 ## It covers the whole of SurveyCTO's API
 
-An API is the official "side door" through which programs, not people, talk to a service. SurveyCTO's API has 53 operations (7 in version 1 and 46 in version 2, as of November 2026). `ctoapi` gives you **all 53** through Stata commands, and adds the things survey teams do next with the results.
+An API is the official "side door" through which programs, not people, talk to a service. SurveyCTO's API has 53 operations (7 in version 1 and 46 in version 2, counted again on 1 December 2026 after SurveyCTO 2.86). `ctoapi` gives you **all 53** through Stata commands, and adds the things survey teams do next with the results.
 
 | What SurveyCTO's API offers | Operations | In ctoapi |
 |---|---|---|
@@ -46,12 +56,12 @@ An API is the official "side door" through which programs, not people, talk to a
 | Lists of forms, groups, teams and roles | 5 | `ctoapi list`, `ctoapi role` |
 | Server datasets (lookup tables and case lists) and their single records | 15 | `ctoapi dataset`, `ctoapi record` |
 | Users, one at a time or many at once | 10 | `ctoapi users` |
-| Workflow profiles (what each kind of user sees on screen) | 8 | `ctoapi workflow` |
+| Workflow profiles (what each role's users see, on the web and in the phone app, and what a phone downloads at setup) | 8 | `ctoapi workflow` |
 | AI transcription and translation | 3 | `ctoapi ai` |
 | A server setting for line breaks in downloads | 2 | `ctoapi server` |
 | **Total** | **53** | |
 
-On top of the API, `ctoapi` also: keeps one file up to date day after day, labels your data from the questionnaire, prints a monitoring summary of fieldwork, gives photos readable names, measures the time spent on each question, and converts times to your local clock. It also does everything SurveyCTO's own Stata package `scto` does.
+On top of the API, `ctoapi` also: keeps one file up to date day after day, labels your data from the questionnaire, prints a monitoring summary of fieldwork, gives photos readable names, measures the time spent on each question, converts times to your local clock, and fetches a printable copy of a questionnaire and a Word mail-merge template. It also does everything SurveyCTO's own Stata package `scto` does.
 
 ## Start here
 
@@ -130,7 +140,7 @@ Do-files you can copy and edit are in [`examples/`](examples).
 | `ctoapi data` | Download a form's answers |
 | `ctoapi sync` | Keep one data file up to date; each run adds only what is new |
 | `ctoapi attachments` | Download photos and other files |
-| `ctoapi form` | Read the questionnaire, to label data or make a codebook |
+| `ctoapi form` | Read the questionnaire, to label data or make a codebook; fetch a printable copy or a mail-merge template |
 
 **The rest**
 
@@ -169,11 +179,12 @@ There are good packages for other languages, and SurveyCTO publishes its own for
 | List users, roles, groups and teams | Yes | No | Forms, datasets and groups | Yes | Forms only |
 | Create, change and delete users | Yes | No | No | No | No |
 | Workflow profiles | Yes | No | No | No | No |
+| Printable copy of a form and mail-merge template | Yes | No | No | Yes | No |
 | AI transcription and translation | Yes | No | No | No | No |
 
-Versions read: rsurveycto 0.2.6, ctoclient 0.1.0, and the `scto` and pysurveycto pages as they stood on that day.
+Versions read: rsurveycto 0.2.6, ctoclient 0.2.3 (read again on 1 December 2026), and the `scto` and pysurveycto pages as they stood on 29 November.
 
-Things the others do that `ctoapi` does not: `ctoclient` can fetch a printable copy of a form and a mail-merge template. And of course `rsurveycto` and `ctoclient` put the data straight into R, and `pysurveycto` into Python. If you work in R or Python, use those.
+Things the others do that `ctoapi` does not: `ctoclient` can write the questionnaire to a Word document for review, with rows coloured by question type. And of course `rsurveycto` and `ctoclient` put the data straight into R, and `pysurveycto` into Python. If you work in R or Python, use those.
 
 ## How it treats your data
 
@@ -191,8 +202,8 @@ The pictures on these pages show real output from the practice server. They are 
 
 ### What has been tested
 
-- **Tested:** Windows with StataNow 19.5 and Java 21: 350 automatic checks against the built-in practice server, 81 checks on a real SurveyCTO server (a trial account), the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
-- **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, workflow profiles, AI runs, the line-break setting, logging in with an access token; sensor files from a real phone; local times taken from a phone's own clock; reading the questionnaire for accounts that sign in through another service.
+- **Tested:** Windows with StataNow 19.5 and Java 21: 377 automatic checks against the built-in practice server, 95 checks on a real SurveyCTO server (a trial account, SurveyCTO 2.86) including all eight workflow profile operations, the login window by hand, and installing from GitHub with `net install`. The Java part is also tested on Linux with every release.
+- **Not yet tested, expected to work:** Stata on Mac or Linux; Stata 17 and 18; on a real server: creating, changing and deleting users, AI runs, the line-break setting, logging in with an access token, and the parts of workflow profiles that need a plan which includes them; sensor files from a real phone; local times taken from a phone's own clock; reading the questionnaire for accounts that sign in through another service.
 - **Known limits:** listed under "What has been tested" in `help ctoapi`.
 
 If you try one of the untested items, please [open an issue](https://github.com/fahad-mirza/ctoapi/issues) and say what happened, whether it worked or not.
@@ -221,3 +232,59 @@ Type `ctoapi version`. It shows a fingerprint of the program file (a long code t
 Written by Fahad Mirza. Built from SurveyCTO's published API descriptions. Not connected with or endorsed by Dobility, Inc. (SurveyCTO).
 
 Licence: MIT (see [LICENSE](LICENSE)). The sensor test files come from SurveyCTO's `scto` package and keep their Apache 2.0 licence.
+
+## Version history
+
+Each version says what was added, changed, fixed and removed since the one before it, and what was tested. 1.4.13 is the base release that this history starts from. The steps before it are in [CHANGELOG.md](CHANGELOG.md).
+
+### 1.4.14 (1 December 2026)
+
+Made for SurveyCTO 2.86, which changed workflow profiles. SurveyCTO's API still has 53 operations: none was added and none was removed.
+
+**Added**
+
+- `ctoapi form formid, printable [rules] [saving(folder) replace]`: a printable copy of the questionnaire, saved as a web page with the form's attached files beside it. With `rules`, each question also shows its skip rule and its answer check.
+- `ctoapi form formid, mailmerge [groupnames] [saving(folder) replace]`: a Word template with one fill-in field for each column of the data.
+- `expectedversion(#)` on `ctoapi workflow update`: the server refuses the update if someone else changed the profile after the version you read.
+- `ctoapi workflow get`, `create`, `update` and `role` now return the profile's number, name and version (`r(id)`, `r(name)`, `r(version)`); `get` and `role` also return `r(editable)`, which is 0 when the profile is read-only for you.
+- `ctoapi workflow get` shows the phone setup of a profile (how many forms a phone downloads, whether the case list comes with them) and who sent its device settings.
+- Guide 4 has a section on the printable copy and the mail-merge template; guide 10 has a section on workflow profiles; the glossary explains "mail merge".
+
+**Changed**
+
+- The sentence in front of the server's own words for error 409 now reads "the server refused because of how things stand there now". Before, it said "this clashes with something already there", which did not fit a workflow profile that is still in use.
+- The note of `ctoapi workflow update` with `config()` now says that the web settings were replaced and the phone settings kept unless the file has a `mobile` part, and it is shown only after the server has accepted the change.
+- Help, README and guides: workflow profiles are described as they are from SurveyCTO 2.86 (a web part and a phone part; the phone setup and device settings on every plan; the other parts on plans that include them; a role that can edit users is enough).
+- The comparison with other packages was read again against `ctoclient` 0.2.3 and has a new row for the printable copy and the mail-merge template.
+- The practice server knows the phone part of a profile, the version check and the server's two refusals, and hands out a small printable copy and template: a zip file for the form with an attached file, the page alone for the others. On the practice server each download link can be used once; this is stricter than the real server tested, so that the tests catch a needless second download.
+
+**Fixed**
+
+- The printable copy of a form with no attached files could not be saved; `ctoapi` stopped with "the server did not send the printable copy" (error 404). For such a form the server sends the page alone, not a zip file (a compressed folder), and `ctoapi` as first built for 1.4.14 knew the zip file only. It now saves that page as `formid_printable.html` (1 file). This was found on a real server before 1.4.14 was published, so no published version had the fault.
+- `ctoapi role` showed "Created on" in the server's raw format (2026-12-01T15:20:03.000Z). It now reads "01 Dec 2026 15:20:03 UTC", like every other time.
+
+**Removed**
+
+- Nothing.
+
+**Tested**
+
+- 377 of 377 automatic checks on the practice server (27 more than in 1.4.13), Windows, StataNow 19.5, Java 21.
+- 95 of 95 checks on a real SurveyCTO server (14 more than before; two of them need the small form `ctoapi_test_groups`, which is in the `realserver` folder), a trial account updated to SurveyCTO 2.86. Everything that passed before the update still passes after it.
+- New on the real server: all eight workflow profile operations, the version check, the phone setup, the server's refusals (a profile still in use; a part the plan does not include), and both new downloads. For the downloads the server wanted its website login; the API login alone was not enough.
+- Two messages were corrected after a first round of both tests (the wording when `rules` is given without `printable`, and when the note of `workflow update` appears). Both tests were then run again on the corrected files, with the results above.
+- The files `ctoapi` saved from the real server were opened and checked. The printable copy, without and with `rules`, is the same file, byte for byte, as the one SurveyCTO's website hands to a browser; the `rules` version has the skip rule and the answer checks. The Word template has one field for each of the 31 columns of the main data; with `groupnames`, the one field that sits in a group (`instanceID`, in SurveyCTO's own group `meta`) became `meta-instanceID`.
+- `groupnames` was then tried on a second form with groups of its own (`ctoapi_test_groups`, in the `realserver` folder), and the two templates were compared field by field. Each has 14 fields. With `groupnames`, five carry the group in front, joined by hyphens, the outer group first: `household-head_name`, `household-hh_size`, `household-dwelling-owns_home`, `household-dwelling-wall_material` and `meta-instanceID`. The two questions inside the repeat group are in neither template.
+- That second form has no attached files, and its printable copy failed in 1.4.14 as first built ("the server did not send the printable copy", error 404). See "Fixed" above. The corrected files were run again on both servers.
+- Not checked on the real server: the parts of workflow profiles that the trial plan does not include.
+
+### 1.4.13 (30 November 2026): the base release
+
+What the package does at this point:
+
+- **All 53 operations of SurveyCTO's API** (7 in version 1, 46 in version 2): answers in every layout, also from encrypted forms; attached files; lists of forms, groups, teams and roles; server datasets and their single records; users, one at a time or many at once; workflow profiles; AI transcription and translation; the line-break setting; and `ctoapi request` for any other request.
+- **On top of the API:** `ctoapi sync` (one file kept up to date); variable labels and value labels from the questionnaire, and a codebook; a monitoring summary of fieldwork; repeat groups linked to their parents; photos and other files with readable names, sorted into folders; time spent on each question, interviewers' comments and sensor readings; local times; saving as Stata, Excel, CSV or JSON.
+- **Logging in:** a credentials file, a login window, or a password typed in the command.
+- **A practice server** that runs on your own computer, with questionnaires built in, so every example can be tried without a SurveyCTO account.
+- **Safety:** encrypted connections only, the login sent to your server only, nothing deleted without `confirm`, a fingerprint check of the package (`ctoapi version`).
+- **Tested:** 350 automatic checks on the practice server and 81 on a real SurveyCTO server, on Windows with StataNow 19.5.

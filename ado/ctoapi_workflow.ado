@@ -1,4 +1,4 @@
-*! ctoapi_workflow 1.4.13  30nov2026  Fahad Mirza
+*! ctoapi_workflow 1.4.14  01dec2026  Fahad Mirza
 *! ctoapi workflow list|get|create|update|delete|attach|detach|role ...
 program define ctoapi_workflow, rclass
     version 17
@@ -15,7 +15,7 @@ program define ctoapi_workflow, rclass
         exit 198
     }
     syntax [anything(name=target)] [, NAME(string) DEScription(string) CONFIG(string) ///
-        ROLE(string) CONFIRM VERbose]
+        ROLE(string) CONFIRM VERbose EXPECTEDversion(string)]
     * paths may be typed with \ or /, and ~ stands for the home folder
     foreach o in config {
         if `"``o''"' != "" _ctoapi_path `o' `"``o''"'
@@ -51,7 +51,18 @@ program define ctoapi_workflow, rclass
     if `"`config'"' != "" {
         confirm file `"`config'"'
         local args `"`args' "config=`config'""'
-        if "`sub'" == "update" di as txt "note: the new settings (config) replace the stored ones completely; any setting you leave out goes back to its default"
+    }
+    if `"`expectedversion'"' != "" {
+        if "`sub'" != "update" {
+            di as err "expectedversion() goes with {bf:ctoapi workflow update}"
+            exit 198
+        }
+        capture confirm integer number `expectedversion'
+        if _rc {
+            di as err "expectedversion() takes the profile's version number, e.g. expectedversion(3)"
+            exit 198
+        }
+        local args `"`args' "expectedversion=`expectedversion'""'
     }
     if `"`name'"'        != "" local args `"`args' "name=`name'""'
     if `"`description'"' != "" local args `"`args' "description=`description'""'
@@ -60,4 +71,6 @@ program define ctoapi_workflow, rclass
 
     _ctoapi_jcall workflow `args'
     return add
+    * said only after the server has accepted the change (a refused update changes nothing)
+    if "`sub'" == "update" & `"`config'"' != "" di as txt "note: the new settings (config) replaced the stored web settings completely; any web setting the file left out is back at its default. Phone settings were kept unless the file has a mobile part"
 end

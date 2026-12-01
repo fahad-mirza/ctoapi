@@ -8,6 +8,7 @@ Everything here is for testing only. None of it is part of the ctoapi package.
 | `ctoapi_test_v2.xlsx` | Version 2611281 of the same form: one question added (`visit_comment`). Upload it to `ctoapi_test` as a new version to test reading earlier versions with `version()`. |
 | `ctoapi_test_v3.xlsx` | Version 2611291: adds three things. `visit_time` is a time-only question: type the time shown on your clock, so the test can tell which clock time-only answers come on. `starttime_local_text` is a calculate field that records the browser's or phone's own clock at the start, which gives the time zone. `field_comments` is a comments field: add a comment to any question: in the browser, open **Options** at the top of the screen and choose **Add comment** (on a phone: the three-dot menu or the pencil button). |
 | `ctoapi_test_secure.xlsx` | The same form, encrypted (form ID `ctoapi_test_secure`). |
+| `ctoapi_test_groups.xlsx` | A small second form (form ID `ctoapi_test_groups`) with no attached files. It has a group (`household`), a group inside that group (`dwelling`) and a repeat group (`members`). It tests the printable copy of a form without attached files, which the server sends as one web page, and `groupnames` on the mail-merge template. |
 | `ctoapi_test_PRIVATE_key.pem` | The private key for the encrypted form. It is a test key that comes with this kit, so never use it for real data. |
 | `hhlist.csv` | Household list (30 households) that the form looks up regions in. Attach it to both forms. |
 | `ctoapi_push.ado`, `ctoapi_push.jar` | Sends made-up submissions to a form, the way SurveyCTO Collect does. The SurveyCTO API has no way to create submissions, so this uses the same submission address the Collect app uses. |
@@ -51,3 +52,11 @@ It does not create users, change server settings or start AI runs (those use AI 
 adopath ++ "C:/path/to/ctoapi/realserver"
 ctoapi_push ctoapi_test, credentials("C:/Users/you/Documents/cto_cred.txt") n(12) hhlist("C:/path/to/ctoapi/realserver/hhlist.csv")
 ```
+
+## Workflow profiles and the two website downloads (from 1.4.14)
+
+The test makes one workflow profile, changes it and removes it. To test attaching a profile to a role as well, make a role with the ID `ctoapi_test_role` on the server's Configure tab and give it to nobody; the test finds it by that ID and uses only that role. Without it, the attach, detach and role checks are skipped and the summary says so.
+
+To test the printable copy of a form that has no attached files, and `groupnames` on a form with groups of its own, upload `ctoapi_test_groups.xlsx` on the Design tab (no media files, no submissions needed). The test then runs two more checks; without that form it says so and moves on.
+
+The test also fetches the printable copy and the mail-merge template of `ctoapi_test` and reports which login the server accepted for them.

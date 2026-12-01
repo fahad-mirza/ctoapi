@@ -34,7 +34,8 @@ The guides use a few words from survey work, from SurveyCTO and from Stata. Each
 | Case | One row of a special server dataset that tells enumerators whom to interview |
 | Encrypted form | A form whose answers are scrambled on the phone and can be read only with a secret file, the private key, that your team keeps. Used for sensitive data |
 | Role | A set of permissions on the server. Your role decides what you may see and change |
-| Workflow profile | Settings that decide which buttons and labels a kind of user sees when filling forms in a web browser |
+| Workflow profile | Settings attached to a role that decide what its users see when they collect data, in a web browser and in the phone app, and what a phone downloads when it is set up |
+| Mail merge | A feature of Word that fills one template with each row of a data file, like a form letter. A mail-merge template for a form gives one readable page per interview |
 | API (application programming interface) | The official way for a program, instead of a person with a web browser, to ask the server for something. `ctoapi` talks to the server through it |
 | Rate limit | The server's cap on how many requests it accepts per minute. `ctoapi` waits by itself when the cap is reached |
 | UTC (Coordinated Universal Time) | The world's reference clock, with no time zone and no summer time. The server stores all times this way |

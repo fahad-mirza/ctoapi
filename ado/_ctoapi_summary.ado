@@ -1,4 +1,4 @@
-*! _ctoapi_summary 1.4.13  30nov2026  Fahad Mirza
+*! _ctoapi_summary 1.4.14  01dec2026  Fahad Mirza
 *! The monitoring summary shown after ctoapi data / ctoapi sync, from the data in memory:
 *! progress, period, review status, form versions, duplicates, interview length,
 *! recent days, enumerators, variables, repeat groups and the download itself.

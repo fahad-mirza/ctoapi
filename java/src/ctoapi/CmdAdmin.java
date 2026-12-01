@@ -244,6 +244,9 @@ final class CmdAdmin {
                     continue;
                 }
                 if (v instanceof Boolean) t = ((Boolean) v) ? "yes" : "no";
+                // server times as people read them ("01 Dec 2026 15:20:03 UTC"), as everywhere else
+                String k0 = e.getKey();
+                if (k0.endsWith("On") || k0.endsWith("At") || k0.endsWith("Date")) t = Out.when(t);
                 Out.line("{txt}" + indent + key + ": {res}" + Out.smclSafe(t));
             }
         }
@@ -274,6 +277,8 @@ final class CmdAdmin {
                 String id = Json.getString(o, "id");
                 Out.line("{txt}Created workflow profile {res}" + Out.smclSafe(a.get("name")) + "{txt} (ID {res}" + Out.smclSafe(id) + "{txt})");
                 Out.local("_ctoapi_id", id);
+                Out.local("_ctoapi_name", Json.getString(o, "name"));
+                Out.local("_ctoapi_version", Json.getString(o, "version"));
                 Out.local("_ctoapi_json", Json.write(o));
                 break;
             }
@@ -284,8 +289,13 @@ final class CmdAdmin {
                 if (name == null) name = Json.getString(Http.send(Http.get(base + "/" + Http.seg(id))).json(), "name");
                 LinkedHashMap<String, Object> b = Json.obj("name", name, "description", a.get("description"));
                 if (a.has("config")) b.put("config", configFrom(a.get("config")));
+                // expectedversion(): the server refuses (error 409) when someone else changed the profile after that version
+                if (a.has("expectedversion")) b.put("expectedVersion", Args.wholeNumber(a.get("expectedversion"), "expectedversion()"));
                 Object o = Http.send(Http.put(base + "/" + Http.seg(id)).json(b)).json();
                 Out.line("{txt}Updated workflow profile {res}" + Out.smclSafe(id) + "{txt}, now version {res}" + Out.smclSafe(Json.getString(o, "version")));
+                Out.local("_ctoapi_id", id);
+                Out.local("_ctoapi_name", Json.getString(o, "name"));
+                Out.local("_ctoapi_version", Json.getString(o, "version"));
                 Out.local("_ctoapi_json", Json.write(o));
                 break;
             }
@@ -340,6 +350,29 @@ final class CmdAdmin {
         String d = Json.getString(o, "description");
         if (d != null && !d.isEmpty()) Out.line("{txt}  " + Out.smclSafe(d));
         Out.line("{txt}  version {res}" + Out.smclSafe(Json.getString(o, "version")) + "{txt}, updated {res}" + Out.smclSafe(Out.when(Json.getString(o, "updatedAt"))));
+        // the phone part (SurveyCTO 2.86 and later): what a phone downloads at setup, and who sent its settings
+        Object setup = Json.get(o, "config.mobile.setup");
+        if (Json.asObject(setup) != null) {
+            List<Object> forms = Json.asArray(Json.get(setup, "form_ids"));
+            int nf = forms == null ? 0 : forms.size();
+            boolean cases = Boolean.TRUE.equals(Json.get(setup, "include_cases_dataset"));
+            String ins = Json.getString(setup, "extra_instructions");
+            if (nf > 0 || cases || (ins != null && !ins.isEmpty()))
+                Out.line("{txt}  phone setup: {res}" + nf + "{txt} form" + (nf == 1 ? "" : "s") + (cases ? ", with the cases dataset" : "")
+                        + (ins != null && !ins.isEmpty() ? ", with instructions" : ""));
+        }
+        Object dev = Json.get(o, "config.mobile.device_settings");
+        if (Json.asObject(dev) != null) {
+            String who = Json.getString(dev, "username");
+            if (who != null && !who.isEmpty()) Out.line("{txt}  device settings sent by {res}" + Out.smclSafe(who));
+        }
+        Object ed = Json.get(o, "editable");
+        if (Boolean.FALSE.equals(ed))
+            Out.line("{txt}  read-only for you: a role you do not manage also uses this profile");
+        if (ed instanceof Boolean) Out.local("_ctoapi_editable", ((Boolean) ed) ? "1" : "0");
+        Out.local("_ctoapi_id", Json.getString(o, "id"));
+        Out.local("_ctoapi_name", Json.getString(o, "name"));
+        Out.local("_ctoapi_version", Json.getString(o, "version"));
         Out.local("_ctoapi_config", Json.write(Json.get(o, "config")));
     }
 

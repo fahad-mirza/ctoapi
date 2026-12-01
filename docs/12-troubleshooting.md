@@ -33,7 +33,7 @@ Press Break in Stata to stop waiting.
 | `not allowed (error 403)` | r(672) | Your role on the server, or your SurveyCTO plan, does not permit this | Ask the server's administrator; `ctoapi role yourrole` shows what your role allows |
 | `not found (error 404)` | r(601) | No form or dataset with that name | Check the spelling: `ctoapi list forms, clear` |
 | `the server could not accept the request (error 400)` | r(198) | Something in the request is not valid; the server's message says what | Read the rest of the line |
-| `the server refused because this clashes with something already there (error 409)` | r(677) | For example, a user with that name already exists | Use `update`, or another name |
+| `the server refused because of how things stand there now (error 409)` | r(677) | The request does not fit the present state: a user with that name already exists, a workflow profile is still attached to a role, or someone else changed the profile after you read it | Read the server's own sentence after the colon; it says what to do first |
 | `not connected to a SurveyCTO server` | r(198) | No connection yet, or Stata was restarted | Run `ctoapi connect` again |
 | a message about a certificate, or that the server could not be reached | r(631) | No internet, a wrong server name, or your network blocks the connection | Check the server name; try a browser; ask your IT team whether the office network sends internet traffic through a proxy (a gatekeeper computer) |
 
@@ -77,9 +77,9 @@ ctoapi version
 ```
 
 ```
-ctoapi version 1.4.13 (30nov2026)
+ctoapi version 1.4.14 (01dec2026)
   ctoapi.jar  C:/ado/PLUS/jar/ctoapi.jar
-  SHA-256     75c6813286f5db757f1afa2bc50652e607121a7beeb65c96ba023c482a996231
+  SHA-256     170592b6f11a9188a8e2bb2f6fed1366e6780e1bf56b70863a62cfa933c328b4
   (the same as in ctoapi_sha256.txt, the list that came with the package; to be
    fully sure, compare it with the fingerprint on the release page as well)
   Java        21.0.13 (allows TLSv1.3, TLSv1.2)

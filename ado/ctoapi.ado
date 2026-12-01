@@ -1,4 +1,4 @@
-*! ctoapi 1.4.13  30nov2026  Fahad Mirza
+*! ctoapi 1.4.14  01dec2026  Fahad Mirza
 *! Full SurveyCTO REST API (Server API v1 and v2) from Stata, through Java (no curl)
 program define ctoapi, rclass
     version 17
