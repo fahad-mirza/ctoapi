@@ -1,47 +1,121 @@
 # Changes in each version
 
-The newest version is first.
+This file is the full record: for every version, what was added, changed, fixed and removed, and what was tested. The newest version is first. Nothing is ever taken out of it. The [README](README.md#versions) has a one-line summary of the latest versions.
+
+Versions up to 1.4.12 were steps on the way to the first stable release and are written as short lists. From 1.4.13 on, each version uses the same five headings.
 
 ## 1.5.0
 
-Everything other packages for SurveyCTO offered that `ctoapi` did not, found by reading them function by function, plus the long format people asked about.
+1 December 2026. Everything other packages for SurveyCTO offered that `ctoapi` did not, found by reading them function by function, and long format: one dataset for each level of a form.
 
-- **New: one dataset for each level of a form**, `ctoapi data formid, clear bylevel`. The submissions stay in memory and each repeat group goes into its own frame. Every repeat-group row gets `submission_key`, a row number for each level (`members_no`, `plots_no`) and the variables of the rows above it (`carry()` to choose them); the submissions get `_count_`*repeat*. Repeat groups inside repeat groups and side by side are handled; `export(dta)` saves one file per level.
-- **New: a Word file for reviewing the questionnaire**, `ctoapi form formid, review` or `ctoapi form using form.xlsx, review`. Written by `ctoapi` itself: rows shaded by the kind of question, bands for groups and repeat groups, a legend, skip rules and answer checks, any of the form's languages, right-to-left scripts set right to left.
-- **New: a do-file that labels**, `ctoapi form ..., dofile(file.do)`, for data with SurveyCTO's column names that did not come through `ctoapi`.
-- **New: the files attached to a form**, `ctoapi form formid, attached [files()]`.
-- **New: SurveyCTO's own import do-file**, `ctoapi form formid, dotemplate [language()]`.
-- **New options:** `language()` on `printable`; `fields(names|labels|both)` on `mailmerge`; `dropempty` on `ctoapi data`; `orignames` on `ctoapi sync` with `export(csv)`.
-- `export(xlsx)`: the variables sheet also lists the SurveyCTO column each variable came from.
-- New test form `realserver/ctoapi_test_lang.xlsx` (six languages; nested and side-by-side repeat groups). The practice server's `fieldwork` form has nested and side-by-side repeat groups too.
-- Fixed: `ctoapi sync ..., export(csv)` broke a submission into two rows of the csv file when an answer was typed on several lines and held no comma (also so in 1.4.14); every text is now inside double quotes. The same for `ctoapi form ..., save(file.csv)`.
-- Fixed: in long format, `meta-instanceID` was listed as "not in the form"; it is a column SurveyCTO adds itself.
-- Fixed: a self-test check for `ctoapi role` that could not fail; wording that said a download link works only once (a browser test showed otherwise).
-- Tested: 443 of 443 checks on the practice server; 135 of 135 on a real server (SurveyCTO 2.86), where `bylevel` was checked value by value against two interviews entered for the purpose; 458 Java self-test checks. One of each new file was saved from the real server and opened.
-- Found by the first Stata run and fixed before release: the list of saved attached files was first returned as `r(files)`, a name `ctoapi paradata`, `comments` and `sensors` already use for a number, which stopped those three with "type mismatch". It is `r(filelist)`.
+**Added**
+
+- `ctoapi data formid, bylevel`: one dataset for each level of a form (the submissions, and each repeat group in its own frame). Every repeat-group row gets `submission_key`, a row number for each level (`members_no`, `plots_no`, ...) and the variables of the rows above it; the submissions get `_count_`*repeat* for every repeat group. `carry(varlist)` brings down only the variables named. Works with a repeat group inside a repeat group and with repeat groups side by side. With `export(dta)` there is one .dta per level.
+- `ctoapi form ..., review`: a Word file of the questionnaire for review, written by `ctoapi` from the form definition (a form ID or `using form.xlsx`). Rows shaded by the kind of question, bands for groups and repeat groups, a colour legend, skip rules and answer checks, `language()`, right-to-left scripts set right to left, `all` to include calculations and automatic fields.
+- `ctoapi form ..., dofile(file.do)`: a do-file that puts variable labels and value labels on data carrying SurveyCTO's column names (a website export, for example).
+- `ctoapi form formid, attached [files()]`: downloads the files attached to the form itself.
+- `ctoapi form formid, dotemplate [language()]`: SurveyCTO's own import do-file.
+- `ctoapi form formid, printable language()`: the printable copy in one of the form's languages.
+- `ctoapi form formid, mailmerge fields(names|labels|both)`: what each field of the template shows.
+- `ctoapi data ..., dropempty`: drops the columns that hold nothing in any row.
+- `ctoapi sync ..., export(csv) orignames`: SurveyCTO's own column names in the first line of the csv.
+- `export(xlsx)`: the sheet that lists the variables also gives the SurveyCTO column each came from.
+- The practice server has a new form, `village`, made for teaching: 6 household interviews, 11 members (name, age, sex), 8 plots farmed by those members (a repeat group inside a repeat group) and 6 household belongings (a repeat group beside them). The same answers come in wide and in long format, and its questionnaire (`test/village_form.xlsx`) is built in, so `xlsform(server)` works. `ctoapi list forms` on the practice server now shows 3 forms.
+- A third real-server test form, `realserver/ctoapi_test_lang.xlsx`: six languages (English, French, Hindi, Arabic, Urdu, Chinese), a repeat group inside a repeat group and one beside them.
+- The practice server knows the new website addresses, and its `fieldwork` form has a repeat group inside a repeat group (`plots` in `members`) and one beside them (`assets`).
+
+- Guides 1 (connect), 2 (download), 4 (labels and the questionnaire) and 5 (repeat groups) are rewritten as step-by-step lessons on `village`: a goal, numbered steps each with one command, Stata's real output and what to look at, then "Check yourself", "Common mistakes" and "Next". Reference material is kept under "More detail". Guide 5 shows repeat groups in wide format, one dataset for each level, and how to merge two levels by hand.
+
+**Changed**
+
+- `language()` on `printable` and `dotemplate` is checked against the server's own list of the form's languages; a name that is not there is refused with that list.
+- The comparison with other packages was read again function by function on 1 December 2026.
+
+**Fixed**
+
+- A self-test check for `ctoapi role` could not fail, because the practice server's role had no time field. It has one now, and the check looks for the formatted time.
+- `ctoapi sync ..., export(csv)`: an answer typed on several lines (a long note with line breaks) and holding no comma was written without quotation marks, so the row broke into two lines of the csv file. This was also so in 1.4.14. Every text is now written inside double quotes, so each submission stays one row. Found by opening a csv saved from the real server: it had 14 rows for 7 submissions. The `.dta` and `.xlsx` files were never affected.
+- `ctoapi form ..., save(file.csv)` (the list of a form's fields) writes its texts inside double quotes for the same reason.
+- In long format (which `bylevel` uses), SurveyCTO sends the submission's ID in a column called `meta-instanceID`. `ctoapi` listed it as "not in the form"; it is now known as a column SurveyCTO adds itself.
+- Two comments in the source and one sentence in the README said a download link works only once. A browser test on a real server showed a link can be fetched twice in one session; the wording now says what was seen. Why the first 1.4.14 build got error 404 is still not known.
+
+- Found by a test run and fixed before release, so no published version had it: the labelling do-file numbered a copy inside two repeat groups as `[1, 2]`, while `xlsform()` writes `[1,2]`. Both now write `[1,2]`.
+- Found by the first Stata run and fixed before release, so no published version had it: the list of saved attached files was first returned as `r(files)`, a name `ctoapi paradata`, `comments` and `sensors` already use for a number, which stopped those three with "type mismatch". It is `r(filelist)`.
+
+**Removed**
+
+- Nothing.
+
+**Tested**
+
+- 456 of 456 automatic checks on the practice server (79 more than in 1.4.14), Windows, StataNow 19.5, Java 21.
+- 135 of 135 checks on a real SurveyCTO server (SurveyCTO 2.86; 40 more than in 1.4.14), on three test forms. On the six-language form: the printable copy in each of the six languages, SurveyCTO's import do-file in French, the review document in English, Urdu and Chinese, and `bylevel` checked value by value against two interviews entered for the purpose (3 members, 3 plots, 2 assets; each plot with the right member and household; a member with no plots counted as 0).
+- A third run on the real server saved one of each new file (36 files), and every file was opened and read: the printable copy in six languages against the form, SurveyCTO's import do-file in English and French (they differ only in the 19 lines that hold labels), the three mail-merge templates, the attached file (the same, byte for byte, as the one uploaded), each level dataset as `.dta`, as a sheet of the `.xlsx` and as `.csv` against the two interviews, and the csv with original column names. The nine review documents and both labelling do-files hold exactly what the same forms give on Linux. The csv fault under Fixed was found this way. The csv written after the fix was opened too: 7 rows for 7 submissions, 41 columns in each, and every text value the same as in the `.dta` file, including two notes of 20 lines.
+- The Java self-test: 466 checks, including the review document in six languages (each file checked to be well-formed) and the do-file writer.
+- Seen on the real server before building, from a browser: the addresses for a form's languages, its attached files, SurveyCTO's import do-file, both other kinds of mail-merge template, and the printable copy in each of six languages.
 
 ## 1.4.14
 
-For SurveyCTO 2.86 (30 November 2026), which changed workflow profiles. The API still has 53 operations; none was added or removed.
+1 December 2026. Made for SurveyCTO 2.86, which changed workflow profiles. SurveyCTO's API still has 53 operations: none was added and none was removed.
 
-- **Workflow profiles tested on a real server**, all eight operations. Before 2.86 the trial server refused them.
-- **Workflow profiles, as they are from 2.86:** a profile now has a web part and a phone part. `ctoapi workflow get` shows the phone setup and who sent the device settings, says when a profile is read-only for you, and returns `r(id)`, `r(name)`, `r(version)` and `r(editable)`. `create` and `update` return the name and version too.
-- **New option `expectedversion(#)`** on `ctoapi workflow update`: the server refuses the update if someone else changed the profile after the version you read.
-- **New: a printable copy of a questionnaire and a Word mail-merge template**, with `ctoapi form formid, printable [rules]` and `ctoapi form formid, mailmerge [groupnames]`, saved in `saving(folder)`. These come from the server's website, not from one of the 53 published operations.
-- `ctoapi role` shows "Created on" as a readable time, like every other time.
-- The sentence in front of the server's words for error 409 now reads "the server refused because of how things stand there now", which also fits a profile that is still in use.
-- Help, README and guides: what every plan can do with workflow profiles (the phone setup and device settings) and what needs a plan that includes them; the comparison table re-read against `ctoclient` 0.2.3.
-- The practice server knows the phone part of a profile, the version check and the two refusals, and hands out a small printable copy and template.
-- Tested: 377 of 377 checks on the practice server and 95 of 95 on a real server (SurveyCTO 2.86). The printable copy and the Word template that `ctoapi` saved from the real server were opened and checked, with and without `rules` and `groupnames`.
-- `groupnames` checked on a form with groups of its own (`realserver/ctoapi_test_groups.xlsx`): the group names go in front joined by hyphens, the outer group first (`household-dwelling-owns_home`, `meta-instanceID`); questions inside repeat groups are not in the template.
-- A third fault, found on the real server before release: the printable copy of a form with no attached files could not be saved (error 404), because the server sends such a form's page alone and not a zip file. `ctoapi` now saves the page as it comes.
-- Two faults found while reading the test logs were corrected before release: `ctoapi form formid, rules` without `printable` now says "rules goes with printable" (it said "printable or mailmerge"), and the note of `workflow update` with `config()` is shown only after the server has accepted the change.
-- From this version on, the README carries a short "What is new" section and, at its end, a version history (added, changed, fixed, removed, tested).
+**Added**
+
+- `ctoapi form formid, printable [rules] [saving(folder) replace]`: a printable copy of the questionnaire, saved as a web page with the form's attached files beside it. With `rules`, each question also shows its skip rule and its answer check.
+- `ctoapi form formid, mailmerge [groupnames] [saving(folder) replace]`: a Word template with one fill-in field for each column of the data.
+- `expectedversion(#)` on `ctoapi workflow update`: the server refuses the update if someone else changed the profile after the version you read.
+- `ctoapi workflow get`, `create`, `update` and `role` now return the profile's number, name and version (`r(id)`, `r(name)`, `r(version)`); `get` and `role` also return `r(editable)`, which is 0 when the profile is read-only for you.
+- `ctoapi workflow get` shows the phone setup of a profile (how many forms a phone downloads, whether the case list comes with them) and who sent its device settings.
+- Guide 4 has a section on the printable copy and the mail-merge template; guide 10 has a section on workflow profiles; the glossary explains "mail merge".
+
+**Changed**
+
+- The sentence in front of the server's own words for error 409 now reads "the server refused because of how things stand there now". Before, it said "this clashes with something already there", which did not fit a workflow profile that is still in use.
+- The note of `ctoapi workflow update` with `config()` now says that the web settings were replaced and the phone settings kept unless the file has a `mobile` part, and it is shown only after the server has accepted the change.
+- Help, README and guides: workflow profiles are described as they are from SurveyCTO 2.86 (a web part and a phone part; the phone setup and device settings on every plan; the other parts on plans that include them; a role that can edit users is enough).
+- The comparison with other packages was read again against `ctoclient` 0.2.3 and has a new row for the printable copy and the mail-merge template.
+- The practice server knows the phone part of a profile, the version check and the server's two refusals, and hands out a small printable copy and template: a zip file for the form with an attached file, the page alone for the others. On the practice server each download link can be used once; this is stricter than the real server tested, so that the tests catch a needless second download.
+
+**Fixed**
+
+- The printable copy of a form with no attached files could not be saved; `ctoapi` stopped with "the server did not send the printable copy" (error 404). For such a form the server sends the page alone, not a zip file (a compressed folder), and `ctoapi` as first built for 1.4.14 knew the zip file only. It now saves that page as `formid_printable.html` (1 file). This was found on a real server before 1.4.14 was published, so no published version had the fault.
+- `ctoapi role` showed "Created on" in the server's raw format (2026-12-01T15:20:03.000Z). It now reads "01 Dec 2026 15:20:03 UTC", like every other time.
+
+**Removed**
+
+- Nothing.
+
+**Tested**
+
+- 377 of 377 automatic checks on the practice server (27 more than in 1.4.13), Windows, StataNow 19.5, Java 21.
+- 95 of 95 checks on a real SurveyCTO server (14 more than before; two of them need the small form `ctoapi_test_groups`, which is in the `realserver` folder), a trial account updated to SurveyCTO 2.86. Everything that passed before the update still passes after it.
+- New on the real server: all eight workflow profile operations, the version check, the phone setup, the server's refusals (a profile still in use; a part the plan does not include), and both new downloads. For the downloads the server wanted its website login; the API login alone was not enough.
+- Two messages were corrected after a first round of both tests (the wording when `rules` is given without `printable`, and when the note of `workflow update` appears). Both tests were then run again on the corrected files, with the results above.
+- The files `ctoapi` saved from the real server were opened and checked. The printable copy, without and with `rules`, is the same file, byte for byte, as the one SurveyCTO's website hands to a browser; the `rules` version has the skip rule and the answer checks. The Word template has one field for each of the 31 columns of the main data; with `groupnames`, the one field that sits in a group (`instanceID`, in SurveyCTO's own group `meta`) became `meta-instanceID`.
+- `groupnames` was then tried on a second form with groups of its own (`ctoapi_test_groups`, in the `realserver` folder), and the two templates were compared field by field. Each has 14 fields. With `groupnames`, five carry the group in front, joined by hyphens, the outer group first: `household-head_name`, `household-hh_size`, `household-dwelling-owns_home`, `household-dwelling-wall_material` and `meta-instanceID`. The two questions inside the repeat group are in neither template.
+- That second form has no attached files, and its printable copy failed in 1.4.14 as first built ("the server did not send the printable copy", error 404). See "Fixed" above. The corrected files were run again on both servers.
+- Not checked on the real server: the parts of workflow profiles that the trial plan does not include.
+
+**Notes**
+
+- From this version on, the README carries a short "What is new" section. (From 1.5.0 the full history lives in this file, and the README ends with a short table of versions.)
 
 ## 1.4.13
 
+30 November 2026. The base release that the five-heading history starts from.
+
+**Changed since 1.4.12**
+
 - **The practice data now has two questions with numbered answer choices**, `consent` (1 = Yes, 0 = No) and `main_crop` (1 = Maize, 2 = Rice, 3 = Wheat). With `xlsform(server)` the practice `household` form now shows value labels (answers that read as words) as well as variable labels. Only the practice server changed; nothing changes on a real server.
 - Pictures of real output added to the README and guides, with the commands that produce each one, and a walkthrough in guide 4 of how variable names, variable labels and value labels are applied.
+
+**What the package does at this point**
+
+- **All 53 operations of SurveyCTO's API** (7 in version 1, 46 in version 2): answers in every layout, also from encrypted forms; attached files; lists of forms, groups, teams and roles; server datasets and their single records; users, one at a time or many at once; workflow profiles; AI transcription and translation; the line-break setting; and `ctoapi request` for any other request.
+- **On top of the API:** `ctoapi sync` (one file kept up to date); variable labels and value labels from the questionnaire, and a codebook; a monitoring summary of fieldwork; repeat groups linked to their parents; photos and other files with readable names, sorted into folders; time spent on each question, interviewers' comments and sensor readings; local times; saving as Stata, Excel, CSV or JSON.
+- **Logging in:** a credentials file, a login window, or a password typed in the command.
+- **A practice server** that runs on your own computer, with questionnaires built in, so every example can be tried without a SurveyCTO account.
+- **Safety:** encrypted connections only, the login sent to your server only, nothing deleted without `confirm`, a fingerprint check of the package (`ctoapi version`).
+- **Tested:** 350 automatic checks on the practice server and 81 on a real SurveyCTO server, on Windows with StataNow 19.5.
 
 ## 1.4.12
 

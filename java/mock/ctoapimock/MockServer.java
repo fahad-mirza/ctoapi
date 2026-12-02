@@ -331,6 +331,7 @@ public final class MockServer {
         if (form.equals("bigform")) return new ArrayList<>();
         if (form.equals("longnames")) return longnames();
         if (form.equals("fieldwork")) return fieldwork();
+        if (form.equals("village")) return Village.wide();
         if (!(form.equals("household") || form.equals("secure_form"))) return null;
         String[] status = {"approved", "approved", "rejected", "approved"};
         for (int i = 1; i <= 4 + extra; i++) {
@@ -495,7 +496,7 @@ public final class MockServer {
     static Reply forms(String method, List<String> s, Map<String, String> q, byte[] body, Multipart mp) {
         // GET /api/v2/forms/ids
         if (s.size() == 2 && s.get(1).equals("ids") && method.equals("GET")) {
-            return ok(new ArrayList<Object>(List.of("household", "secure_form")));
+            return ok(new ArrayList<Object>(List.of("household", "secure_form", "village")));
         }
         // /api/v2/forms/data/wide/json/{formID}
         if (s.size() == 5 && s.get(1).equals("data") && s.get(2).equals("wide") && s.get(3).equals("json")) {
@@ -699,7 +700,8 @@ public final class MockServer {
             String form = s.get(3);
             if (submissions(form) == null) return err(404, "Not found - Form does not exist");
             String base = "http://localhost:" + port + "/api/v1/forms/data/csv/" + form;
-            // fieldwork also has a repeat group inside members (plots) and one beside it (assets)
+            // fieldwork also has a repeat group inside members (plots) and one beside it (assets); so has village
+            if (form.equals("village")) return text(base + "\n" + base + "/members\n" + base + "/plots\n" + base + "/assets\n", "text/plain");
             return text(base + "\n" + base + "/members\n" + (form.equals("fieldwork") ? base + "/plots\n" + base + "/assets\n" : ""), "text/plain");
         }
         if (s.size() == 5 && s.get(1).equals("data") && s.get(2).equals("wide") && s.get(4).equals("bigform")) {
@@ -714,6 +716,11 @@ public final class MockServer {
         if ((s.size() == 4 || s.size() == 5) && s.get(1).equals("data") && s.get(2).equals("csv")) {
             List<LinkedHashMap<String, String>> rows = filtered(s.get(3), q.get("r"), null);
             if (rows == null) return err(404, "Not found - Form does not exist");
+            if (s.get(3).equals("village")) {
+                List<LinkedHashMap<String, String>> part = Village.longPart(s.size() == 5 ? s.get(4) : "", rows);
+                if (part == null) return err(404, "Not found - Form or repeat group does not exist");
+                return text(toCsv(part, false), "text/csv");
+            }
             if (s.size() == 5) {
                 boolean fw = s.get(3).equals("fieldwork");
                 String rg = s.get(4);

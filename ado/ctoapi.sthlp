@@ -1316,7 +1316,7 @@ not been run yet, and what cannot be done at all. It is updated with every relea
 
 {pstd}{bf:Tested}{p_end}
 
-{phang2}o  On Windows with StataNow 19.5 and Java 21: 443 automatic checks of every command against the
+{phang2}o  On Windows with StataNow 19.5 and Java 21: 456 automatic checks of every command against the
 built-in test server, with every release.{p_end}
 {phang2}o  On a real SurveyCTO server (a trial account, SurveyCTO 2.86): 135 checks. Connecting; downloads in
 every format; {cmd:ctoapi sync}; photos and text audits, also from an encrypted form; form definitions and
@@ -1385,9 +1385,11 @@ SurveyCTO's own apps (error 402).{p_end}
 one (same addresses, options, errors and request limits). Connect with
 {cmd:ctoapi connect, server(http://localhost:8765) username(tester) password(secret)}.
 It has the forms {cmd:household}, {cmd:secure_form} (encrypted: the key file must contain the text
-{cmd:TESTKEY}) and {cmd:longnames} (awkward column names), and the dataset {cmd:cases}. It also answers to the form
-{cmd:fieldwork} (text audits, comments and sensor files). The questionnaires of {cmd:household} and {cmd:fieldwork}
-are built in, so {cmd:xlsform(server)} and {cmd:ctoapi form} work with them with no setup.
+{cmd:TESTKEY}), {cmd:village} and {cmd:longnames} (awkward column names), and the dataset {cmd:cases}. It also
+answers to the form {cmd:fieldwork} (text audits, comments and sensor files). {cmd:village} is the small survey
+the step-by-step guides use: 6 households, their 11 members, the 8 plots those members farm (a repeat group
+inside a repeat group) and the 6 things the households own. The questionnaires of {cmd:household},
+{cmd:village} and {cmd:fieldwork} are built in, so {cmd:xlsform(server)} and {cmd:ctoapi form} work with them with no setup.
 {cmd:ctoapi_mock stop}
 stops it. The test script {cmd:test/ctoapi_test.do} in the kit tries every command on it.
 

@@ -79,7 +79,7 @@ ctoapi version
 ```
 ctoapi version 1.5.0 (01dec2026)
   ctoapi.jar  C:/ado/PLUS/jar/ctoapi.jar
-  SHA-256     20a7eaca6fb47ff3e91ab16310c6b4431eec3a4313f26259614be5751fbc7820
+  SHA-256     835c85def11fc6a9c8ce338cb2500839ef8cb2ab157f90d6a34c4745cc5af658
   (the same as in ctoapi_sha256.txt, the list that came with the package; to be
    fully sure, compare it with the fingerprint on the release page as well)
   Java        21.0.13 (allows TLSv1.3, TLSv1.2)

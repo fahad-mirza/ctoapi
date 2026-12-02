@@ -2,55 +2,298 @@
 
 *New to a word on this page? See [Words you will meet](00-words.md).*
 
-The pictures on this page come from the practice server. To follow along, start it and log in first: `ctoapi_mock start`, then `ctoapi connect, server(http://localhost:8765) username(tester) password(secret)`.
+**At the end of this guide you will be able to:** put the question text on every variable, make coded answers read as words, turn the questionnaire into a codebook, and save a Word file for reviewing the questionnaire.
 
-Typed in Stata to get the picture below:
+**Before you start:** finish guides [1](01-connect.md) and [2](02-download.md). The practice server is running, you are connected, and Stata is working in your project folder.
+
+SurveyCTO sends your data with variable names such as `region` and `member_age_1`, but without the question text, and with answers as codes: 1 and 2 where the questionnaire says North and South. The questionnaire itself (the *form definition*, an Excel file in SurveyCTO's format) knows both. `ctoapi` can read it and label your data.
+
+## Step 1. See the data without labels
 
 ```stata
-ctoapi sync household using hh.dta, clear xlsform(server)
-describe
+ctoapi data village, clear nosummary
+describe hhid village region consent member_age_1 member_sex_1 plot_crop_2_1
+tabulate region
 ```
 
-![Variables labelled with their question text](images/04-labels-describe.png)
+```
+(6 submissions from village)
 
-*Variables labelled with their question text. The "Value label" column shows that `consent` and `main_crop` also carry answer labels. Real output from the practice server.*
+Variable      Storage   Display    Value
+    name         type    format    label      Variable label
+------------------------------------------------------------------------------------------------------------------------
+hhid            int     %10.0g
+village         byte    %10.0g
+region          byte    %10.0g
+consent         byte    %10.0g
+member_age_1    byte    %10.0g
+member_sex_1    byte    %10.0g
+plot_crop_2_1   byte    %10.0g
 
-A value label is the text Stata shows in place of a number. The practice questionnaire says that for `main_crop` 1 means Maize, 2 Rice and 3 Wheat, and that for `consent` 1 means Yes and 0 No. `ctoapi` reads that from the questionnaire and attaches it, so tables and graphs show words:
+     region |      Freq.     Percent        Cum.
+------------+-----------------------------------
+          1 |          3       50.00       50.00
+          2 |          3       50.00      100.00
+------------+-----------------------------------
+      Total |          6      100.00
+```
+
+**What to look at:** the two columns on the right of `describe` are empty, and the table says region 1 and region 2. Which one is North? You would have to look it up in the questionnaire.
+
+## Step 2. Download again, with the questionnaire
+
+One option does it: `xlsform(server)` fetches the questionnaire from the server and applies it.
+
+```stata
+ctoapi data village, clear nosummary xlsform(server)
+describe hhid village region consent member_age_1 member_sex_1 plot_crop_2_1
+```
+
+```
+Form village (version 2611281): 38 variables matched to questions in the form, 4 added by SurveyCTO itself; 5 sets of answer labels added (value labels)
+(6 submissions from village)
+
+Variable      Storage   Display    Value
+    name         type    format    label      Variable label
+------------------------------------------------------------------------------------------------------------------------
+hhid            int     %10.0g                Household ID
+village         byte    %10.0g     village    Village
+region          byte    %10.0g     region     Region
+consent         byte    %10.0g     yesno      Does the household agree to be interviewed?
+member_age_1    byte    %10.0g                Age in years [1]
+member_sex_1    byte    %10.0g     sex        Sex [1]
+plot_crop_2_1   byte    %10.0g     crop       Main crop on this plot [2,1]
+```
+
+**What to look at**
+
+- **The first line of output** is the receipt: 38 variables were matched to questions, 4 more are columns SurveyCTO adds itself (such as `SubmissionDate`), and nothing was left unmatched. If a column were not in the questionnaire, it would be listed here.
+- **Variable label:** each variable now carries its question text.
+- **Numbers in square brackets** say which copy of a repeated question this is. `member_age_1` is the age of member 1. `plot_crop_2_1` is the crop on plot 1 of member 2.
+- **Value label:** `village`, `region`, `consent`, `member_sex_1` and `plot_crop_2_1` now have a set of *value labels* attached: the words that stand for their numbers.
+
+## Step 3. See the answers as words
 
 ```stata
 label list
-tabulate main_crop
-tabulate consent
+tabulate region
 ```
 
-![Value labels: answers read as words](images/04-value-labels.png)
+```
+crop:
+           1 Maize
+           2 Rice
+           3 Beans
+sex:
+           1 Female
+           2 Male
+yesno:
+           0 No
+           1 Yes
+region:
+           1 North
+           2 South
+village:
+           1 Riverside
+           2 Hilltop
 
-*`label list` shows the two sets of answer labels that were added, each named after its list of choices in the questionnaire. The tables print Rice, Wheat, Yes and No where the data holds 2, 3, 1 and 0. Real output from the practice server.*
+     Region |      Freq.     Percent        Cum.
+------------+-----------------------------------
+      North |          3       50.00       50.00
+      South |          3       50.00      100.00
+------------+-----------------------------------
+      Total |          6      100.00
+```
 
-Typed in Stata to get the picture below:
+**What to look at:** `label list` shows the five sets that were added, each named after its list of choices in the questionnaire. The table now reads North and South, and its heading is the question text.
+
+## Step 4. Remember that the numbers are still there
 
 ```stata
-ctoapi form household, clear
+list hhid village region member_sex_1, noobs
+list hhid village region member_sex_1, noobs nolabel
 ```
 
-![The questionnaire, summarised](images/04-form-summary.png)
+```
+  +------------------------------------------+
+  | hhid     village   region   member_sex_1 |
+  |------------------------------------------|
+  |  101   Riverside    North           Male |
+  |  102   Riverside    North         Female |
+  |  103     Hilltop    South           Male |
+  |  104     Hilltop    South         Female |
+  |  105   Riverside    North           Male |
+  |------------------------------------------|
+  |  106     Hilltop    South         Female |
+  +------------------------------------------+
 
-*The questionnaire, summarised. Real output from the practice server.*
+  +----------------------------------------+
+  | hhid   village   region   member_sex_1 |
+  |----------------------------------------|
+  |  101         1        1              2 |
+  |  102         1        1              1 |
+  |  103         2        2              2 |
+  |  104         2        2              1 |
+  |  105         1        1              2 |
+  |----------------------------------------|
+  |  106         2        2              1 |
+  +----------------------------------------+
+```
 
-Typed in Stata to get the picture below:
+**What to look at:** the same data twice. A value label changes what Stata *shows*, not what is stored. So a condition uses the number, or the word together with the name of its label set:
 
 ```stata
-ctoapi form household, clear
-browse variable field_type var_label relevance parentvar
+count if region == 1
+count if region == "North":region
 ```
+
+Both lines answer `3`.
+
+## Step 5. Turn the questionnaire into a codebook
+
+A *codebook* is a list of every question with what it means. `ctoapi form` loads the questionnaire as a dataset, one row for each question.
+
+```stata
+ctoapi form village, clear
+```
+
+```
+(form definition village version 2611281 from the server, the version in use now; 2 versions on the server)
+
+------------------------------------------------------------------------------
+ ctoapi form  Village survey (practice) (village)             version 2611281
+------------------------------------------------------------------------------
+ Items               21
+------------------------------------------------------------------------------
+ What the form holds                     How fields depend on each other
+   Questions                      15       Own skip rule (relevance)        4
+     select one / multiple         6       Skip rule from a group           7
+     required                     14       Asked only sometimes            11
+     with an answer check          4       Deepest group nesting            2
+   Groups                          0       Deepest repeat nesting           2
+   Repeats                         3       Depend on another field:
+   Calculations                    0         by a skip rule only           11
+   Notes                           0         by a repeat count only         0
+   Automatic fields (meta)         3         by both                        0
+                                           Depend on / feed into       11 / 3
+------------------------------------------------------------------------------
+(21 form items)
+```
+
+**What to look at**
+
+- **Left side:** what the form holds: 15 questions, 3 repeat groups, and 3 fields the device fills in by itself (the start time, the end time and the device's ID).
+- **Right side:** how questions depend on one another. "Asked only sometimes: 11" matters for analysis: eleven questions are skipped for some respondents, so an empty answer there may mean "not asked", not "refused". The section "Why asked only sometimes matters" below shows how to tell the two apart.
+
+Now look at the rows:
+
+```stata
+list variable field_type var_label, noobs string(45)
+```
+
+```
+  +--------------------------------------------------------------------------+
+  |    variable     field_type                                     var_label |
+  |--------------------------------------------------------------------------|
+  |   starttime          start                                               |
+  |     endtime            end                                               |
+  |    deviceid       deviceid                                               |
+  |     enum_id           text                                Interviewer ID |
+  |        hhid        integer                                  Household ID |
+  |--------------------------------------------------------------------------|
+  |     village     select_one                                       Village |
+  |      region     select_one                                        Region |
+  |  visit_date           date                                 Date of visit |
+  |     consent     select_one   Does the household agree to be interviewed? |
+  |     members   begin repeat                             Household members |
+  |--------------------------------------------------------------------------|
+  | member_name           text                      Name of household member |
+  |  member_age        integer                                  Age in years |
+  |  member_sex     select_one                                           Sex |
+  |   has_plots     select_one              Does this person farm any plots? |
+  |       plots   begin repeat                   Plots farmed by this person |
+  |--------------------------------------------------------------------------|
+  |   plot_size        decimal                             Plot size (acres) |
+  |   plot_crop     select_one                        Main crop on this plot |
+  |      assets   begin repeat                     Things the household owns |
+  |  asset_name           text                                   What is it? |
+  | asset_count        integer                                     How many? |
+  |--------------------------------------------------------------------------|
+  |       notes           text                             Interviewer notes |
+  +--------------------------------------------------------------------------+
+```
+
+**What to look at:** you can read the shape of the survey from this list. `members` begins a repeat group, `plots` begins another one inside it, and `assets` begins a third beside them. The codebook has 52 columns in all; `describe` shows them. In Stata's Data Browser (type `browse`) it looks like this for the practice form `household`:
 
 ![The codebook in Stata's Data Browser](images/04-codebook-browse.png)
 
-*The codebook in the Data Browser, after `ctoapi form household, clear`: each question with its type, its text, its skip rule and the questions it depends on.*
+## Step 6. Save the codebook for colleagues
 
-SurveyCTO data arrives with variable names such as `age` and `main_crop`, but without the question text. `ctoapi` can read the questionnaire (the form definition, an Excel file in SurveyCTO's format) and use it to label your data.
+```stata
+ctoapi form village, clear nosummary save("data/village_codebook.xlsx") replace
+```
 
-## Label the data as it is downloaded
+```
+(form definition village version 2611281 from the server, the version in use now; 2 versions on the server)
+(codebook saved to C:/Users/you/village_project/data/village_codebook.xlsx)
+(21 form items)
+```
+
+## Step 7. Make a Word file for reviewing the questionnaire
+
+```stata
+ctoapi form village, review saving("data") replace
+```
+
+```
+Review document of village saved: C:/Users/you/village_project/data/village_review.docx
+(a Word file: 15 rows, shaded by the kind of question, 0 groups and 3 repeat groups; add all to show calculations and automatic fields too)
+```
+
+**What to look at:** open `village_review.docx`. It lists every question with its answer choices, its skip rule ("asked only when") and its answer check ("answer must be"), with rows shaded by the kind of question and a band for each repeat group. It is made for reading a questionnaire with a team before fieldwork.
+
+## Step 8. Keep the labels in your daily file
+
+`ctoapi sync` (guide 2, step 8) takes the same option:
+
+```stata
+ctoapi sync village using "data/village.dta", clear nosummary xlsform(server)
+describe hhid village region
+```
+
+```
+Form village (version 2611281): 38 variables matched to questions in the form, 4 added by SurveyCTO itself; 5 sets of answer labels added (value labels)
+(no new submissions since the last run; 1 saved submission refreshed; 6 in C:/Users/you/village_project/data/village.dta)
+
+Variable      Storage   Display    Value
+    name         type    format    label      Variable label
+------------------------------------------------------------------------------------------------------------------------
+hhid            int     %10.0g                Household ID
+village         byte    %10.0g     village    Village
+region          byte    %10.0g     region     Region
+```
+
+**What to look at:** the saved file now has the labels, and `ctoapi sync` remembers the option: on later runs you can leave `xlsform(server)` out and the labels are applied again from the server's current questionnaire.
+
+## Check yourself
+
+After step 2, `tabulate member_sex_1` should show 3 Female and 3 Male, under the heading `Sex [1]`.
+
+## Common mistakes
+
+- **Comparing with the word alone:** `count if region == "North"` gives "type mismatch", because `region` holds numbers. Write `region == 1` or `region == "North":region`.
+- **Expecting words for a text answer:** value labels are only for answers stored as numbers. A choice list whose codes are words (`piped`, `well`) arrives as text and stays text.
+- **The server will not hand over the questionnaire:** fetching it has not been tested for accounts that sign in through another service (single sign-on). If it fails, download the form's `.xlsx` from SurveyCTO's Design tab and use `xlsform("forms/village.xlsx")`.
+
+## Next
+
+The data are labelled, but members and plots are still spread over numbered columns. Go on to [guide 5: Repeat groups](05-repeat-groups.md).
+
+## More detail
+
+The sections below use the practice forms `household` and `longnames`.
+
+### Label the data as it is downloaded
 
 ```stata
 ctoapi data household, clear xlsform(server)
@@ -81,7 +324,7 @@ What you get, for example:
 
 The `[2]` marks the second copy of a repeated question (the second household member).
 
-## A codebook of the questionnaire
+### A codebook of the questionnaire
 
 ```stata
 ctoapi form household, clear
@@ -119,7 +362,7 @@ This loads one row per item of the questionnaire into Stata: its name, type, lab
 - **Right column:** how questions depend on each other. A skip rule decides whether a question is asked (in SurveyCTO: relevance). "Asked only sometimes" counts every question that can be skipped, through its own rule or through the group it sits in.
 - **Notes on the form:** things that look like mistakes, here a rule that refers to a question that does not exist. Worth fixing before fieldwork.
 
-## Why "asked only sometimes" matters for analysis
+### Why "asked only sometimes" matters for analysis
 
 A missing value means different things. If `income` is asked only of adults who agreed to the interview, an empty `income` for a child is not a refusal. The codebook tells you which questions each one depends on:
 
@@ -137,7 +380,7 @@ char list income[]
 
 So before computing an average you can restrict to the people who were actually asked.
 
-## Other things the codebook can do
+### Other things the codebook can do
 
 ```stata
 * labels in another language of the questionnaire
@@ -152,13 +395,13 @@ ctoapi form household, clear version(2611270) saveform("forms/household_old.xlsx
 
 `r(versions)` lists the versions on the server, the one in use first.
 
-## Long or awkward question names
+### Long or awkward question names
 
 Stata names can be at most 32 characters, cannot start with a digit and cannot contain a dot. SurveyCTO allows all of these. When a name does not fit, `ctoapi` changes it as little as it can, and keeps the original name with the variable so nothing is lost.
 
 The practice server has a form called `longnames`, made of such names, so you can see what happens.
 
-### Without the questionnaire
+#### Without the questionnaire
 
 ```stata
 ctoapi data longnames, clear nosummary
@@ -183,7 +426,7 @@ What to read from it:
 
 A variable that already had a valid name, such as `q_1`, is never changed.
 
-### With the questionnaire
+#### With the questionnaire
 
 Give the questionnaire and two more things happen: the question text becomes the label, and a name you chose yourself is used. To choose a name, add a column called `stata_name` to the survey sheet of your questionnaire. In the practice questionnaire the drinking-water question has `water_source` there.
 
@@ -199,7 +442,7 @@ describe water_source relationship_to_household_hea_1 ///
 
 *The 46-character question is now `water_source`, and each copy of a repeated question says which copy it is: [1], [10], [1,2]. Real output from the practice server.*
 
-### Questions where several answers can be ticked
+#### Questions where several answers can be ticked
 
 The practice form has a question where several crops can be ticked. SurveyCTO sends such a question as one column per crop, holding 1 if it was ticked and 0 if not. With the questionnaire, each column says which crop it stands for and reads Yes or No.
 
@@ -214,7 +457,7 @@ tabulate crops_grown_on_this_plot_last_1
 
 Answers that arrive as text, such as `piped` for the drinking-water question, are left as text: a value label can only be attached to a number.
 
-### What is remembered about each variable
+#### What is remembered about each variable
 
 ```stata
 char list water_source[]
@@ -224,7 +467,7 @@ char list water_source[]
 
 *Stata calls these notes "characteristics". They hold the question text, the question type, and the name the question and the column had in SurveyCTO. Real output from the practice server.*
 
-## A copy of the questionnaire for paper, and a Word template
+### A copy of the questionnaire for paper, and a Word template
 
 SurveyCTO's website can prepare two files for any form, and `ctoapi` can fetch them, so they too can be a line in a do-file.
 
@@ -254,7 +497,7 @@ These two files come from the server's website, not from one of the 53 operation
 
 Next: [Repeat groups](05-repeat-groups.md)
 
-## More files about a form (new in 1.5.0)
+### More files about a form (new in 1.5.0)
 
 All of these save into `saving(folder)` and overwrite nothing unless you add `replace`.
 

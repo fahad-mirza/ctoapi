@@ -459,7 +459,7 @@ final class FormDocs {
          .append("                if !regexm(\"`tail'\", \"^(_[0-9]+)+$\") continue").append(nl)
          .append("                local nums = subinstr(substr(\"`tail'\", 2, .), \"_\", \" \", .)").append(nl)
          .append("                if `: word count `nums'' > `depth' continue").append(nl)
-         .append("                local show = \" [\" + subinstr(\"`nums'\", \" \", \", \", .) + \"]\"").append(nl)
+         .append("                local show = \" [\" + subinstr(\"`nums'\", \" \", \",\", .) + \"]\"").append(nl)
          .append("            }").append(nl)
          .append("            label variable `v' `\"`lab'`show'\"'").append(nl)
          .append("            if \"`vl'\" != \"\" {").append(nl)

@@ -129,7 +129,7 @@ quietly file open `fh' using `"`tmp'/cred.txt"', write text replace
 file write `fh' "# test credentials" _n "server: `srv'" _n "username: tester" _n "password: secret" _n
 file close `fh'
 ctoapi connect, credentials(`"`tmp'/cred.txt"') ratelimit(1000)
-ck "credentials file" r(nforms) == 2
+ck "credentials file" r(nforms) == 3
 
 * a relative path is read from Stata's working directory
 local here `"`c(pwd)'"'
@@ -140,10 +140,10 @@ quietly cd `"`here'"'
 ck "relative file path follows Stata's cd" `rc' == 0
 
 ctoapi connect, server(`srv') token(testtoken) ratelimit(1000)
-ck "access token" r(nforms) == 2
+ck "access token" r(nforms) == 3
 
 ctoapi connect, server(`srv') username(tester) password(secret) ratelimit(1000)
-ck "username and password" r(nforms) == 2 & "`r(username)'" == "tester"
+ck "username and password" r(nforms) == 3 & "`r(username)'" == "tester"
 
 ctoapi request POST /mock/reset, noshow
 ctoapi status
@@ -153,7 +153,7 @@ ck "version" "`r(version)'" == "1.5.0"
 
 * ---------------------------------------------------------------- list
 ctoapi list forms, clear
-ck "list forms" r(N) == 2 & formid[1] == "household"
+ck "list forms" r(N) == 3 & formid[1] == "household" & formid[3] == "village"
 ctoapi list datasets, clear
 ck "list datasets" r(N) == 1 & id[1] == "cases"
 ctoapi list groups, clear
@@ -248,12 +248,12 @@ ck "waits out a 417 'please wait' reply" r(N) == 3
 ck "time waiting for the server is reported apart from the download time" r(waited) >= 1 & r(seconds) < r(waited)
 ctoapi request POST /mock/busy, query("n=1") noshow
 ctoapi list forms, clear
-ck "retries a 409 'parallel request' reply" r(N) == 2
+ck "retries a 409 'parallel request' reply" r(N) == 3
 * the server allows 1 request every 2 seconds: the second one is refused (429) and tried again after a wait
 ctoapi request POST /mock/ratelimit, query("n=1" "window=2000") noshow
 quietly ctoapi list forms, clear
 outck "a 429 'too many requests' reply gets a note about the rate limit" "rate limit" : ctoapi list forms, clear
-ck "retries a 429 'too many requests' reply" $ct_orc == 0 & $ct_oN == 2
+ck "retries a 429 'too many requests' reply" $ct_orc == 0 & $ct_oN == 3
 ctoapi request POST /mock/ratelimit, query("n=100000") noshow
 
 * ---------------------------------------------------------------- encrypted form
@@ -594,7 +594,7 @@ ctoapi server linebreak, clear
 ctoapi server exports household
 ck "export file list" r(N) == 2 & "`r(repeats)'" == "members"
 ctoapi request GET /api/v2/forms/ids, load clear noshow
-ck "request ... load" r(N) == 2
+ck "request ... load" r(N) == 3
 ctoapi request GET /api/v2/groups, query("limit=2") load clear noshow
 ck "request with query()" r(N) == 2
 capture noisily ctoapi request GET /api/v2/nothing
@@ -838,6 +838,58 @@ frame _csvback {
 }
 frame drop _csvback
 ck "sync export(csv): read back, one row for each submission, line breaks kept" `nback' == `nsub' & `nbr' == `nmem'
+
+* ---------------------------------------------------------------- the teaching form "village"
+* one small survey made for the guides: 6 households, 11 members, 8 plots (inside members), 6 assets
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+ctoapi data village, clear nosummary xlsform(server)
+ck "village, wide: 6 households, every column matched to the questionnaire" _N == 6 & r(n_unmatched) == 0
+capture confirm numeric variable member_age_1 member_age_3 plot_size_2_2 asset_count_2
+ck "village, wide: members, plots and assets as numbered columns" _rc == 0
+* (kept in wl1 and wl2, names nothing below uses, for the comparison with the labelling do-file)
+local wl1 : variable label member_age_2
+local wl2 : variable label plot_size_2_1
+ck "village, wide: repeat copies are labelled with their numbers" `"`wl1'"' == "Age in years [2]" & `"`wl2'"' == "Plot size (acres) [2,1]"
+local v1 : value label region
+local v2 : value label member_sex_1
+local v3 : value label plot_crop_2_1
+ck "village, wide: answers read as words (value labels)" "`v1'" == "region" & "`v2'" == "sex" & "`v3'" == "crop"
+ctoapi data village, clear bylevel xlsform(server) nosummary
+ck "village, bylevel: four levels" r(n_levels) == 4 & "`r(levels)'" == "`c(frame)' rep_members rep_assets rep_plots"
+frame rep_members: local nm = _N
+frame rep_plots: local np = _N
+frame rep_assets: local na = _N
+ck "village, bylevel: 11 members, 8 plots, 6 assets" `nm' == 11 & `np' == 8 & `na' == 6
+frame rep_members: quietly summarize member_age
+ck "village, bylevel: the average member age is over the 11 members" r(N) == 11 & abs(r(mean) - 382/11) < 1e-8
+frame rep_plots: quietly count if member_name == "Amina" & hhid == 101 & region == 1 & members_no == 2 & inlist(plots_no, 1, 2)
+local a1 = r(N)
+frame rep_plots: quietly count if member_name == "Ruth" & hhid == 103 & region == 2 & members_no == 2 & plots_no == 2 & abs(plot_size - 0.6) < 1e-8
+ck "village, bylevel: a plot carries its member and its household" `a1' == 2 & r(N) == 1
+frame rep_members: local l1 : variable label member_age
+frame rep_plots: local v1 : value label plot_crop
+ck "village, bylevel: labels and value labels in the level datasets" `"`l1'"' == "Age in years" & "`v1'" == "crop"
+quietly count if (hhid == 101 & _count_members == 3 & _count_plots == 2 & _count_assets == 2) | (hhid == 104 & _count_members == 1 & _count_plots == 0 & _count_assets == 2)
+ck "village, bylevel: each household counts its members, plots and assets" r(N) == 2
+frame rep_members: quietly count if member_name == "Bilal" & missing(has_plots) & _count_plots == 0
+ck "village, bylevel: a child is not asked about plots and has none" r(N) == 1
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+* the labelling do-file must write the same labels as xlsform() does, also for a repeat inside a repeat
+capture noisily ctoapi form village, dofile(`"`tmp'/village_labels.do"')
+quietly ctoapi data village, clear nosummary
+capture quietly do `"`tmp'/village_labels.do"'
+local drc = _rc
+local d1 : variable label member_age_2
+local d2 : variable label plot_size_2_1
+local dv : value label plot_crop_2_1
+di as txt "(labelling do-file: return code `drc'; " as res `"`d1'"' as txt " | " as res `"`d2'"' as txt "; xlsform(): " as res `"`wl1'"' as txt " | " as res `"`wl2'"' as txt ")"
+ck "village: the labelling do-file gives the same labels as xlsform()" `drc' == 0 & `"`d1'"' == `"`wl1'"' & `"`d2'"' == `"`wl2'"' & "`dv'" == "crop"
+capture noisily ctoapi form village, review saving(`"`tmp'/village_docs"')
+ck "village: the review document is written (3 repeat groups)" _rc == 0 & r(n_repeats) == 3
 
 * ---------------------------------------------------------------- variable names
 * the test server's form "longnames" has columns Stata cannot use as they are

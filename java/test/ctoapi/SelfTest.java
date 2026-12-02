@@ -75,8 +75,8 @@ public final class SelfTest {
         check("server name expands", Session.normalizeServer("myserver").equals("https://myserver.surveycto.com"));
         Path cred = tmp.resolve("cred.txt");
         Files.write(cred, ("# test\nserver: " + base + "\nusername = tester\npassword: secret\n").getBytes(StandardCharsets.UTF_8));
-        check("connect via credentials", call("connect", "credentials=" + cred) == 0 && "2".equals(L("nforms")));
-        check("relative path resolved from Stata's pwd", call("connect", "credentials=cred.txt", "pwd=" + tmp) == 0 && "2".equals(L("nforms")));
+        check("connect via credentials", call("connect", "credentials=" + cred) == 0 && "3".equals(L("nforms")));
+        check("relative path resolved from Stata's pwd", call("connect", "credentials=cred.txt", "pwd=" + tmp) == 0 && "3".equals(L("nforms")));
         Main.pwd = null;
         check("paths: ~ is the home folder, with / or \\ after it", Main.typed("~/keys/k.pem", "/home/me").equals("/home/me/keys/k.pem")
                 && Main.typed("~\\keys\\k.pem", "C:\\Users\\me").equals("C:/Users/me/keys/k.pem")
@@ -91,8 +91,8 @@ public final class SelfTest {
         {   // a credentials file given with ~ and with backslashes
             String home = System.getProperty("user.home");
             System.setProperty("user.home", tmp.toString());
-            check("paths: credentials(~/cred.txt)", call("connect", "credentials=~/cred.txt") == 0 && "2".equals(L("nforms")));
-            check("paths: credentials with backslashes", call("connect", "credentials=~\\cred.txt") == 0 && "2".equals(L("nforms")));
+            check("paths: credentials(~/cred.txt)", call("connect", "credentials=~/cred.txt") == 0 && "3".equals(L("nforms")));
+            check("paths: credentials with backslashes", call("connect", "credentials=~\\cred.txt") == 0 && "3".equals(L("nforms")));
             System.setProperty("user.home", home);
         }
         check("naming: the table row is wrapped to fit", CmdAttach.wrap("hhid visit_date, then the question name, any repeat number and the first 8 characters of KEY", 56).size() == 2
@@ -102,7 +102,7 @@ public final class SelfTest {
         check("status", call("status") == 0 && "1".equals(L("connected")));
 
         System.out.println("== list");
-        check("list forms", call("list", "what=forms") == 0 && "2".equals(L("n")) && "household".equals(Data.val("formid", 1)));
+        check("list forms", call("list", "what=forms") == 0 && "3".equals(L("n")) && "household".equals(Data.val("formid", 1)));
         check("list teams paused", call("list", "what=teams", "paused=1") == 0 && "1".equals(L("n")));
         check("list datasets", call("list", "what=datasets") == 0 && "1".equals(L("n")) && var("casesManagementOptions_displayMode") < 0);
         check("list groups", call("list", "what=groups") == 0 && "3".equals(L("n")));
@@ -379,7 +379,7 @@ public final class SelfTest {
         check("widecsv honours linebreak", call("data", "form=household", "format=widecsv") == 0 && !((String) Data.val("notes", 2)).contains("\n"));
         check("linebreak clear", call("server", "sub=linebreak", "clear=1") == 0);
         check("exports", call("server", "sub=exports", "form=household") == 0 && "2".equals(L("n")) && "members".equals(L("repeats")));
-        check("request load", call("request", "method=GET", "path=/api/v2/forms/ids", "load=1", "noshow=1") == 0 && "2".equals(L("n")));
+        check("request load", call("request", "method=GET", "path=/api/v2/forms/ids", "load=1", "noshow=1") == 0 && "3".equals(L("n")));
         check("request paged load", call("request", "method=GET", "path=api/v2/groups", "query=limit=2", "load=1", "noshow=1") == 0 && "2".equals(L("n")));
         check("request 404", call("request", "method=GET", "path=/api/v2/nothing") == 601);
         check("disconnect", call("disconnect") == 0 && !Session.isConnected());
@@ -540,7 +540,20 @@ public final class SelfTest {
         check("practice server: a form without a questionnaire is refused", call("formfetch", "form=longnames") != 0);
         check("practice server: fieldwork has its questionnaire built in", call("formfetch", "form=fieldwork") == 0
                 && "2611281".equals(L("form_version")) && ServerForm.inMemory(L("file")) != null);
+        check("practice server: village (the teaching form) has its questionnaire built in", call("formfetch", "form=village") == 0
+                && "2611281".equals(L("form_version")) && ServerForm.inMemory(L("file")) != null);
         ServerForm.forget();
+        System.out.println("== the village teaching form (mock)");
+        check("village: wide data, six households, repeat groups as numbered columns", call("data", "form=village") == 0 && Data.nobs == 6
+                && var("member_age_3") > 0 && var("plot_size_2_2") > 0 && var("asset_count_2") > 0 && ((Double) Data.val("hhid", 1)) == 101);
+        check("village: long format lists its three repeat groups", call("data", "form=village", "format=longcsv", "findrepeats=1") == 0
+                && "members plots assets".equals(L("repeats")) && var("SET_OF_members") > 0 && var("member_name_1") < 0);
+        check("village: 11 members", call("data", "form=village", "format=longcsv", "repeat=members") == 0 && "11".equals(L("n")) && var("member_age") > 0);
+        check("village: 8 plots", call("data", "form=village", "format=longcsv", "repeat=plots") == 0 && "8".equals(L("n")) && var("plot_crop") > 0);
+        check("village: 6 assets", call("data", "form=village", "format=longcsv", "repeat=assets") == 0 && "6".equals(L("n")) && var("asset_count") > 0);
+        check("labelling do-file: a copy inside two repeat groups is numbered [1,2], as xlsform() writes it",
+                FormDocs.dofileText(FormDef.read("../test/village_form.xlsx", "", CmdForm.kinds("skip repeat"), 1), new int[4]).contains("\" \", \",\", .)"));
+        check("village: a repeat group it does not have is refused", call("data", "form=village", "format=longcsv", "repeat=nosuch") != 0);
 
         System.out.println("== probe");
         mock("/mock/formfile?path=" + java.net.URLEncoder.encode(java.nio.file.Paths.get(hf).toAbsolutePath().toString(), "UTF-8"));

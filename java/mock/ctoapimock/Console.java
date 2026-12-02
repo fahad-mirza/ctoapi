@@ -39,7 +39,7 @@ public final class Console {
     public static volatile int downloads = 0;
     static final String TOKEN = "mocktoken";
     static final String SESSION = "sess-ok";
-    static final List<String> FORMS = List.of("household", "secure_form", "longnames");
+    static final List<String> FORMS = List.of("household", "secure_form", "longnames", "village");
     /** Temporary download links handed out: number -> what was asked ("rules", a language, a template type; joined by |). */
     static final Map<String, String> TEMP = new java.util.concurrent.ConcurrentHashMap<>();
     /** The files attached to each practice form (name -> content). */
@@ -174,13 +174,13 @@ public final class Console {
         if (rest.equals("file-attachment")) {
             // No file given through /mock/formfile: the household and fieldwork forms have a questionnaire
             // built in, so xlsform(server) works on the practice server with no setup. Other forms have none.
-            boolean builtIn = id.equals("household") || id.equals("fieldwork");
+            boolean builtIn = id.equals("household") || id.equals("fieldwork") || id.equals("village");
             if (formFile == null && !builtIn) return MockServer.err(404, "Not found");
             downloads++;
             try {
                 byte[] xlsx;
                 // fieldwork always uses its own built-in questionnaire (a file given for the tests is household's)
-                if (formFile == null || id.equals("fieldwork")) {
+                if (formFile == null || id.equals("fieldwork") || id.equals("village")) {
                     try (java.io.InputStream in = Console.class.getResourceAsStream(id + "_form.xlsx")) {
                         if (in == null) return MockServer.err(404, "Not found");
                         xlsx = in.readAllBytes();
