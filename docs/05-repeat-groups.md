@@ -107,3 +107,43 @@ ctoapi data household, clear format(longcsv) allrepeats replace ///
 This saves the main data and one `.dta` file per repeat group, each with labels from the questionnaire.
 
 Next: [Photos and other files](06-attachments.md)
+
+## One dataset for each level, with everything a row needs
+
+`link` ties the frames together and leaves it to you to copy variables down. `bylevel` does the copying for you, and adds plain ID numbers:
+
+```stata
+ctoapi data household, clear bylevel xlsform(server)
+```
+
+You do not need `format(longcsv)` or `allrepeats` with it; `bylevel` asks for both itself.
+
+What each repeat-group frame gets:
+
+| Variable | What it is |
+|---|---|
+| `submission_key` | The `KEY` of the interview the row belongs to |
+| `members_no`, `plots_no`, ... | The row's number in its repeat group, and in every repeat group above it. A plot of member 2 has `members_no` 2 and its own `plots_no` |
+| the variables of the rows above | A member row carries the household's variables; a plot row its member's and its household's, labels included |
+
+The submissions get `_count_members`, `_count_plots` and so on: how many rows each has, 0 when it has none.
+
+Good to know:
+
+- **Choosing what comes down.** A long household questionnaire would put hundreds of columns on every plot row. `carry(hhid region)` brings down only what you name.
+- **A repeat group inside a repeat group** works at any depth. The inner frame gets one row number per level.
+- **Repeat groups side by side** (say `members` and `assets`) each get their own frame. They are never paired row by row.
+- **Nobody is invented.** A member with no plots has no row in the plots frame; in the members frame their `_count_plots` is 0.
+- **A question of yours with the same name** as a row number (a form field really called `members_no`) is left alone; the row number is then called `_members_no`.
+- **Saving.** Add `export(dta) exportdir("data")` for one `.dta` per level, or `export(xlsx)` for one workbook with a sheet for each.
+- **The frames stay in memory** after the command, as with `link`. Remove them with `frame drop rep_members` when you are done.
+
+```stata
+* average age of members, by region of their household
+frame rep_members: tabulate region, summarize(member_age)
+
+* every plot with its farmer's name and household
+frame rep_plots: list submission_key members_no plots_no member_name plot_size, sepby(submission_key)
+```
+
+To leave out columns that hold nothing in any row, add `dropempty`.

@@ -20,8 +20,12 @@ import java.util.Map;
  *   /forms/{id}/files               list of the form's files; needs the session
  *   /forms/{id}/file-attachment/4/download   the .xlsx (from /mock/formfile?path=...; household has one built in)
  *   /forms/{id}/design              form as JSON; needs the session and the token
- *   /forms/{id}/printable, /forms/{id}/mail-merge-template   answer {"url":"/temp_download/<n>/<file>"}; a real server
- *                                   (1 Dec 2026) wanted the session and the token for these, and the session for the link
+ *   /forms/{id}/printable, /forms/{id}/mail-merge-template, /forms/{id}/stata-template
+ *                                   answer {"url":"/temp_download/<n>/<file>"}; a real server (1 Dec 2026) wanted the
+ *                                   session and the token for these, and the session for the link
+ *   /forms/{id}/languages           {"defaultIndex":0,"languages":[...]}: household has English and French, the others none
+ *   /forms/{id}/file-attachment/5/download?file=name   a file attached to the form (household: hhlist.csv;
+ *                                   secure_form: hhlist.csv and villages.csv)
  */
 public final class Console {
 
@@ -36,8 +40,16 @@ public final class Console {
     static final String TOKEN = "mocktoken";
     static final String SESSION = "sess-ok";
     static final List<String> FORMS = List.of("household", "secure_form", "longnames");
-    /** Temporary download links handed out: number -> whether the printable copy was asked with its rules. */
-    static final Map<String, Boolean> TEMP = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Temporary download links handed out: number -> what was asked ("rules", a language, a template type; joined by |). */
+    static final Map<String, String> TEMP = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The files attached to each practice form (name -> content). */
+    static Map<String, String> attached(String id) {
+        Map<String, String> m = new java.util.LinkedHashMap<>();
+        if (id.equals("household") || id.equals("secure_form")) m.put("hhlist.csv", "hhid,region\n001,North\n");
+        if (id.equals("secure_form")) m.put("villages.csv", "village,region\nA,North\nB,South\n");
+        return m;
+    }
+    static List<String> languages(String id) { return id.equals("household") ? List.of("English", "French") : List.of(); }
     static volatile long tempNo = 1796140000000L;
 
     static MockServer.Reply route(String method, String path, Map<String, String> q, byte[] body, Headers h) {
@@ -72,14 +84,21 @@ public final class Console {
             String[] t = path.substring(15).split("/");
             // a link works once here, stricter than the real server seen (1 Dec 2026), so a needless refetch fails a test
             if (t.length != 2 || !TEMP.containsKey(t[0])) return MockServer.err(404, "Not found");
-            boolean withRules = TEMP.remove(t[0]);
+            String asked = "|" + TEMP.remove(t[0]) + "|";
+            boolean withRules = asked.contains("|rules|"), french = asked.contains("|lang=French|");
+            if (t[1].startsWith("import_") && t[1].endsWith(".do")) {
+                String fid = t[1].substring(7, t[1].length() - 3);
+                return MockServer.text("* import_" + fid + ".do\n*\n* Imports and aggregates \"" + fid + "\" (ID: " + fid + ") data.\n*\n"
+                        + "* Inputs: \"" + fid + "_WIDE.csv\"\n* Outputs: \"" + fid + ".dta\"\n\nclear all\nset more off\n"
+                        + "label variable age \"" + (french ? "\u00c2ge" : "Age of respondent") + "\"\n", "application/octet-stream");
+            }
             String form = t[1].replaceAll("_(printable\\.zip|printable\\.html|template\\.docx)$", "");
             try {
                 if (t[1].endsWith("_printable.zip") || t[1].endsWith("_printable.html")) {
                     String page = "<html><head><title>" + form + "</title></head><body><h1>" + form + " (practice form)</h1>"
                             + "<table><tr><th>Field</th><th>Question</th><th>Answer</th></tr>"
                             + "<tr><td>hhid (required)</td><td>Household ID</td><td></td></tr>"
-                            + "<tr><td>age</td><td>Age of respondent"
+                            + "<tr><td>age</td><td>" + (french ? "\u00c2ge" : "Age of respondent")
                             + (withRules ? " Response constrained to: . &gt;= 15 and . &lt;= 99" : "") + "</td><td></td></tr>"
                             + "<tr><td>photo</td><td>Photo of dwelling"
                             + (withRules ? " Question relevant when: ${consent} = 1" : "") + "</td><td></td></tr>"
@@ -89,9 +108,13 @@ public final class Console {
                     return new MockServer.Reply(200, zip(new String[] {form + "_printable.html", "images/hhlist.csv"},
                             new String[] {page, "hhid,region\n001,North\n"}), "application/octet-stream");
                 }
+                // type 0 shows the field names, type 1 the question texts, type 2 both
+                boolean names = !asked.contains("|type=1|"), labels = !asked.contains("|type=0|");
+                String h1 = (labels ? "Household ID" : "") + (names && labels ? " (hhid)" : names ? "hhid" : "");
+                String h2 = (labels ? "Age of respondent" : "") + (names && labels ? " (age)" : names ? "age" : "");
                 String doc = "<?xml version=\"1.0\" encoding=\"UTF-8\"?><w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-                        + "<w:body><w:p><w:r><w:t>Household ID (hhid)</w:t></w:r></w:p><w:p><w:r><w:instrText> MERGEFIELD hhid </w:instrText></w:r></w:p>"
-                        + "<w:p><w:r><w:t>Age of respondent (age)</w:t></w:r></w:p><w:p><w:r><w:instrText> MERGEFIELD age </w:instrText></w:r></w:p></w:body></w:document>";
+                        + "<w:body><w:p><w:r><w:t>" + h1 + "</w:t></w:r></w:p><w:p><w:r><w:instrText> MERGEFIELD hhid </w:instrText></w:r></w:p>"
+                        + "<w:p><w:r><w:t>" + h2 + "</w:t></w:r></w:p><w:p><w:r><w:instrText> MERGEFIELD age </w:instrText></w:r></w:p></w:body></w:document>";
                 return new MockServer.Reply(200, zip(new String[] {"[Content_Types].xml", "word/document.xml"},
                         new String[] {"<Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"/>", doc}), "application/octet-stream");
             } catch (java.io.IOException e) {
@@ -108,12 +131,21 @@ public final class Console {
             return MockServer.text("<?xml version=\"1.0\"?>\n<h:html xmlns=\"http://www.w3.org/2002/xforms\" xmlns:h=\"http://www.w3.org/1999/xhtml\">"
                     + "<h:head><model><instance><" + id + " id=\"" + id + "\" version=\"2611281\"/></instance></model></h:head></h:html>\n", "text/xml");
         }
-        if (rest.equals("printable") || rest.equals("mail-merge-template")) {
+        if (rest.equals("languages")) {
+            if (!((session && token) || (basicFiles && basic))) return MockServer.err(403, "Forbidden");
+            StringBuilder l = new StringBuilder();
+            for (String x : languages(id)) l.append(l.length() > 0 ? "," : "").append('"').append(x).append('"');
+            return MockServer.text("{\"defaultIndex\":0,\"languages\":[" + l + "]}", "application/json;charset=UTF-8");
+        }
+        if (rest.equals("printable") || rest.equals("mail-merge-template") || rest.equals("stata-template")) {
             // a real server refuses these without the security token (403 in a browser's address bar, 1 Dec 2026)
             boolean ok = (session && token) || (basicFiles && basic);
             if (!ok) return MockServer.err(403, "Forbidden");
             String no = Long.toString(tempNo++);
-            TEMP.put(no, rest.equals("printable") && "on".equals(q.get("relevancies")) && "on".equals(q.get("constraints")));
+            TEMP.put(no, (rest.equals("printable") && "on".equals(q.get("relevancies")) && "on".equals(q.get("constraints")) ? "rules|" : "")
+                    + (q.get("lang") != null ? "lang=" + q.get("lang") + "|" : "") + (q.get("type") != null ? "type=" + q.get("type") : ""));
+            if (rest.equals("stata-template"))
+                return MockServer.text("{\"url\":\"/temp_download/" + no + "/import_" + id + ".do\"}", "application/json;charset=UTF-8");
             // only household has an attached file (its household list), so only its printable copy is a zip
             String ext = !rest.equals("printable") ? "_template.docx" : id.equals("household") ? "_printable.zip" : "_printable.html";
             return MockServer.text("{\"url\":\"/temp_download/" + no + "/" + id + ext + "\"}",
@@ -123,12 +155,21 @@ public final class Console {
         if (!filesOk) return MockServer.err(403, "Forbidden");
         if (rest.equals("files")) {
             String link = (awayLink ? "https://elsewhere.example" : base) + "/forms/" + id + "/file-attachment/4/download?file=" + id + ".xlsx&as_attachment=true";
+            StringBuilder media = new StringBuilder();
+            for (String fn : attached(id).keySet()) media.append(media.length() > 0 ? "," : "").append('"').append(fn).append("\":{\"id\":5,\"formVersion\":null,\"filename\":\"")
+                    .append(fn).append("\",\"downloadLink\":\"").append(awayLink ? "https://elsewhere.example" : base).append("/forms/").append(id)
+                    .append("/file-attachment/5/download?file=").append(fn).append("&as_attachment=true\"}");
             String json = "{\"xForm\":{\"formId\":\"" + id + "\",\"version\":\"2611281\"},\"deployedGroupFiles\":{\"definitionFile\":{\"id\":0,"
                     + "\"formVersion\":\"2611281\",\"filename\":\"" + id + ".xlsx\",\"downloadLink\":\"" + link + "\"},"
-                    + "\"xmlDefinitionFile\":{\"downloadLink\":\"" + base + "/forms/" + id + "/xml?t=1\"},\"mediaFiles\":{}},"
+                    + "\"xmlDefinitionFile\":{\"downloadLink\":\"" + base + "/forms/" + id + "/xml?t=1\"},\"mediaFiles\":{" + media + "}},"
                     + "\"draftGroupFiles\":null,\"previousDefinitionFiles\":[{\"formVersion\":\"2611270\",\"filename\":\"" + id + ".xlsx\","
                     + "\"downloadLink\":\"" + base + "/forms/" + id + "/file-attachment/3/download?file=" + id + ".xlsx&as_attachment=true\"}]}";
             return MockServer.text(json, "application/json");
+        }
+        if (rest.equals("file-attachment") && q.get("file") != null && !q.get("file").endsWith(".xlsx")) {
+            String text = attached(id).get(q.get("file"));
+            if (text == null) return MockServer.err(404, "Not found");
+            return MockServer.text(text, "text/csv");
         }
         if (rest.equals("file-attachment")) {
             // No file given through /mock/formfile: the household and fieldwork forms have a questionnaire

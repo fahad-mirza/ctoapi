@@ -1,17 +1,24 @@
-*! ctoapi_form 1.4.14  01dec2026  Fahad Mirza
+*! ctoapi_form 1.5.0  01dec2026  Fahad Mirza
 *! ctoapi form using form.xlsx [, clear frame() replace save() links() levels() language() nosummary]
 *! ctoapi form formid [, version() saveform() ...]   (the form definition is fetched from the server)
-*! ctoapi form formid, printable [rules] [saving(folder) replace]    (a printable copy of the questionnaire)
-*! ctoapi form formid, mailmerge [groupnames] [saving(folder) replace]   (a Word mail-merge template)
+*! Files about a form (each needs a form ID; the file comes from the server):
+*!   ctoapi form formid, printable [rules language()] [saving(folder) replace]   a printable copy of the questionnaire
+*!   ctoapi form formid, mailmerge [groupnames fields(names|labels|both)] [saving(folder) replace]   a Word mail-merge template
+*!   ctoapi form formid, dotemplate [language()] [saving(folder) replace]        SurveyCTO's own import do-file
+*!   ctoapi form formid, attached [files(names)] [saving(folder) replace]        the files attached to the form
+*! Documents ctoapi writes itself (a form ID, or using form.xlsx):
+*!   ctoapi form ..., review [all language()] [saving(folder) replace]           a Word file for reviewing the questionnaire
+*!   ctoapi form ..., dofile(file.do) [language() replace]                       a do-file that labels the data
 *! A codebook of a SurveyCTO form definition: one row per form item, with skip logic,
 *! repeats, and the parent/child links between fields (like suso_qnr for Survey Solutions).
 program define ctoapi_form, rclass
     version 17
     syntax [anything(name=formid id="form ID")] [using/] [, CLEAR FRame(string) REPLACE SAVE(string) LINKS(string) ///
         LEVels(integer 9) LANGuage(string) NOSUMmary VERsion(string) SAVEForm(string) ///
-        PRINTable RULES MAILMerge GROUPNames SAVIng(string)]
+        PRINTable RULES MAILMerge GROUPNames SAVIng(string) ///
+        REView ALL ATTached FILES(string asis) DOTemplate DOFile(string) FIELDS(string)]
     * paths may be typed with \ or /, and ~ stands for the home folder
-    foreach o in using save saveform saving {
+    foreach o in using save saveform saving dofile {
         if `"``o''"' != "" _ctoapi_path `o' `"``o''"'
     }
 
@@ -29,50 +36,121 @@ program define ctoapi_form, rclass
         di as err "version() goes with a form ID: it picks a version of the form on the server"
         exit 198
     }
-    * ---- a printable copy or a mail-merge template: files the server's website prepares (not a codebook)
-    if "`printable'" != "" | "`mailmerge'" != "" {
-        if "`printable'" != "" & "`mailmerge'" != "" {
-            di as err "choose one: {bf:printable} or {bf:mailmerge}"
+    * ---- what is asked for: a file about the form, or (none of these) the codebook
+    local dofmode = cond(`"`dofile'"' != "", "dofile", "")
+    local mode `printable' `mailmerge' `dotemplate' `attached' `review' `dofmode'
+    if `: word count `mode'' > 1 {
+        di as err "choose one of {bf:printable}, {bf:mailmerge}, {bf:dotemplate}, {bf:attached}, {bf:review} and {bf:dofile()} at a time (you gave: `mode')"
+        exit 198
+    }
+    * options that belong to one of them
+    if "`rules'" != "" & "`mode'" != "printable" {
+        di as err "{bf:rules} goes with {bf:printable}: it adds the skip rules and answer checks to the printable copy"
+        exit 198
+    }
+    if "`groupnames'" != "" & "`mode'" != "mailmerge" {
+        di as err "{bf:groupnames} goes with {bf:mailmerge}: it puts the group names in front of the template's fields"
+        exit 198
+    }
+    if `"`fields'"' != "" & "`mode'" != "mailmerge" {
+        di as err "{bf:fields()} goes with {bf:mailmerge}: it chooses whether the template shows field names, question texts or both"
+        exit 198
+    }
+    if `"`files'"' != "" & "`mode'" != "attached" {
+        di as err "{bf:files()} goes with {bf:attached}: it names the attached files to download"
+        exit 198
+    }
+    if "`all'" != "" & "`mode'" != "review" {
+        di as err "{bf:all} goes with {bf:review}: it adds the calculations and automatic fields to the review document"
+        exit 198
+    }
+    if `"`saving'"' != "" & !inlist("`mode'", "printable", "mailmerge", "dotemplate", "attached", "review") {
+        di as err "saving() goes with {bf:printable}, {bf:mailmerge}, {bf:dotemplate}, {bf:attached} or {bf:review}; to save the codebook use save(), and to save the questionnaire use saveform()"
+        exit 198
+    }
+    if `"`fields'"' != "" {
+        local fields = lower(strtrim(`"`fields'"'))
+        if !inlist(`"`fields'"', "names", "labels", "both") {
+            di as err "fields() takes {bf:names} (the field names), {bf:labels} (the question texts) or {bf:both}"
             exit 198
         }
+    }
+
+    * ---- files the server prepares or keeps: they need a form ID
+    if inlist("`mode'", "printable", "mailmerge", "dotemplate", "attached") {
         if `"`formid'"' == "" | `: word count `formid'' != 1 {
-            di as err "{bf:`printable'`mailmerge'} needs one form ID, e.g. {bf:ctoapi form myform, `printable'`mailmerge'}; the file comes from the server"
+            di as err "{bf:`mode'} needs one form ID, e.g. {bf:ctoapi form myform, `mode'}; the file comes from the server"
             exit 198
         }
-        if "`rules'" != "" & "`printable'" == "" {
-            di as err "{bf:rules} goes with {bf:printable}"
-            exit 198
-        }
-        if "`groupnames'" != "" & "`mailmerge'" == "" {
-            di as err "{bf:groupnames} goes with {bf:mailmerge}"
-            exit 198
-        }
-        foreach o in clear frame save links language version saveform nosummary {
+        local not clear frame save links version saveform nosummary
+        if inlist("`mode'", "mailmerge", "attached") local not `not' language
+        foreach o of local not {
             if `"``o''"' != "" {
-                di as err "{bf:`o'} cannot be combined with {bf:`printable'`mailmerge'}"
+                di as err "{bf:`o'} cannot be combined with {bf:`mode'}"
                 exit 198
             }
         }
-        local dargs `""form=`formid'" "what=`printable'`mailmerge'""'
-        if "`rules'" != ""      local dargs `"`dargs' "rules=1""'
-        if "`groupnames'" != "" local dargs `"`dargs' "groupnames=1""'
+        local dargs `""form=`formid'""'
         if `"`saving'"' != ""   local dargs `"`dargs' "saving=`saving'""'
         if "`replace'" != ""    local dargs `"`dargs' "replace=1""'
+        if "`mode'" == "attached" {
+            * files(): one or more names; a name with a space goes in double quotes
+            local want
+            foreach f of local files {
+                local want `"`want'|`f'"'
+            }
+            if `"`want'"' != "" local dargs `"`dargs' "files=`want'""'
+            _ctoapi_jcall formattached `dargs'
+            return add
+            exit
+        }
+        local dargs `"`dargs' "what=`mode'""'
+        if "`rules'" != ""      local dargs `"`dargs' "rules=1""'
+        if "`groupnames'" != "" local dargs `"`dargs' "groupnames=1""'
+        if `"`fields'"' != ""   local dargs `"`dargs' "fields=`fields'""'
+        if `"`language'"' != "" local dargs `"`dargs' "language=`language'""'
         _ctoapi_jcall formdocs `dargs'
         return add
         exit
     }
-    if "`rules'" != "" {
-        di as err "{bf:rules} goes with {bf:printable}: it adds the skip rules and answer checks to the printable copy"
-        exit 198
-    }
-    if "`groupnames'" != "" {
-        di as err "{bf:groupnames} goes with {bf:mailmerge}: it puts the group names in front of the template's fields"
-        exit 198
-    }
-    if `"`saving'"' != "" {
-        di as err "saving() goes with {bf:printable} or {bf:mailmerge}; to save the codebook use save(), and to save the questionnaire use saveform()"
-        exit 198
+
+    * ---- documents ctoapi writes itself from the form definition: a form ID or a file
+    if inlist("`mode'", "review", "dofile") {
+        foreach o in clear frame save links nosummary saveform {
+            if `"``o''"' != "" {
+                di as err "{bf:`o'} cannot be combined with {bf:`mode'}"
+                exit 198
+            }
+        }
+        local spec `"`using'"'
+        if `"`formid'"' != "" {
+            if `: word count `formid'' != 1 {
+                di as err "give exactly one form ID"
+                exit 198
+            }
+            local fargs `""form=`formid'" "quietly=1""'
+            if `"`version'"' != "" local fargs `"`fargs' "version=`version'""'
+            _ctoapi_jcall formfetch `fargs'
+            local spec `"`r(file)'"'
+            local route `"`r(route)'"'
+            local srvver `"`r(form_version)'"'
+        }
+        else confirm file `"`using'"'
+        local wargs `""file=`spec'""'
+        if `"`language'"' != "" local wargs `"`wargs' "language=`language'""'
+        if "`replace'" != ""    local wargs `"`wargs' "replace=1""'
+        if "`mode'" == "review" {
+            if `"`saving'"' != "" local wargs `"`wargs' "saving=`saving'""'
+            if "`all'" != ""      local wargs `"`wargs' "all=1""'
+            _ctoapi_jcall formreview `wargs'
+        }
+        else _ctoapi_jcall formdofile `wargs' `"dofile=`dofile'"'
+        return add
+        if `"`formid'"' != "" {
+            return local route `"`route'"'
+            return local server_version `"`srvver'"'
+        }
+        exit
     }
 
     local route
@@ -140,7 +218,7 @@ program define _ctoapi_form_save
         quietly export excel using `"`file'"', firstrow(variables) sheet("codebook") `=cond("`replace'" != "", "sheetreplace", "")'
     }
     else if substr(`"`low'"', -4, .) == ".csv" {
-        quietly export delimited using `"`file'"', `replace'
+        quietly export delimited using `"`file'"', `replace' quote
     }
     else {
         quietly save `"`file'"', `replace'

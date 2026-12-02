@@ -98,15 +98,8 @@ final class ServerForm {
         client = null;
     }
 
-    static Result fetch(String form, String version) throws ApiException {
-        if (!Session.isConnected()) throw new ApiException(0, "not connected to a SurveyCTO server; run ctoapi connect first", 198);
-        Tls.guard();
-        if (client == null) client = Http.newClient();
-        if (sessionFor != null && !sessionFor.equals(Session.baseUrl)) { cookies.clear(); token = null; sessionFor = null; }
-        Result res = new Result();
-        res.route = "api";
-
-        // ------------------------------------------------------------ the list of the form's files
+    /** The JSON list of a form's files (GET /forms/{id}/files), asked for again after a minute. */
+    static String fileList(String form, Result res) throws ApiException {
         String key = Session.baseUrl + "|" + form;
         String json = null;
         long[] t = listedAt.get(key);
@@ -132,6 +125,18 @@ final class ServerForm {
             listing.put(key, json);
             listedAt.put(key, new long[] {System.currentTimeMillis()});
         }
+        return json;
+    }
+
+    static Result fetch(String form, String version) throws ApiException {
+        if (!Session.isConnected()) throw new ApiException(0, "not connected to a SurveyCTO server; run ctoapi connect first", 198);
+        Tls.guard();
+        if (client == null) client = Http.newClient();
+        if (sessionFor != null && !sessionFor.equals(Session.baseUrl)) { cookies.clear(); token = null; sessionFor = null; }
+        Result res = new Result();
+        res.route = "api";
+
+        String json = fileList(form, res);
 
         // ------------------------------------------------------------ which version
         Object j = Json.parse(json);
@@ -193,17 +198,25 @@ final class ServerForm {
      */
     static void docs(Args a) throws ApiException {
         String form = a.need("form", "a form ID");
-        String what = a.need("what", "printable or mailmerge");
-        boolean printable = what.equals("printable");
-        String noun = printable ? "printable copy" : "mail-merge template";
+        String what = a.need("what", "printable, mailmerge or dotemplate");
+        boolean printable = what.equals("printable"), template = what.equals("dotemplate");
+        String noun = printable ? "printable copy" : template ? "import do-file" : "mail-merge template";
         if (!Session.isConnected()) throw new ApiException(0, "not connected to a SurveyCTO server; run ctoapi connect first", 198);
         Tls.guard();
         if (client == null) client = Http.newClient();
         if (sessionFor != null && !sessionFor.equals(Session.baseUrl)) { cookies.clear(); token = null; sessionFor = null; }
 
+        // a language is checked against the server's own list first, so a mistyped name is refused with the list
+        String lang = a.get("language", "");
+        if (!lang.isEmpty()) lang = language(form, lang);
+        // which fields the mail-merge template shows: 0 the field names, 1 the question texts, 2 both
+        String fields = a.get("fields", "both").toLowerCase();
+        int type = fields.equals("names") ? 0 : fields.equals("labels") ? 1 : fields.equals("both") ? 2 : -1;
+        if (type < 0) throw new ApiException("fields() takes names, labels or both");
         String q = printable
-                ? "/printable?download=1" + (a.flag("rules") ? "&relevancies=on&constraints=on" : "")
-                : "/mail-merge-template?type=2&groupnames=" + (a.flag("groupnames") ? "true" : "false");
+                ? "/printable?download=1" + (a.flag("rules") ? "&relevancies=on&constraints=on" : "") + (lang.isEmpty() ? "" : "&lang=" + seg(lang))
+                : template ? "/stata-template?dateTimeFormat=MDY&repeat_option=1" + (lang.isEmpty() ? "" : "&lang=" + seg(lang))
+                : "/mail-merge-template?type=" + type + "&groupnames=" + (a.flag("groupnames") ? "true" : "false");
         String url = Session.baseUrl + "/forms/" + seg(form) + q + "&t=" + System.currentTimeMillis();
         // with a website session already open, the request carries it too, so the route counts as the website's
         String route = token == null ? "api" : "console";
@@ -240,9 +253,12 @@ final class ServerForm {
         boolean zipped = isXlsx(f);
         // (a page that asks for a password is the website's login page, not the questionnaire)
         boolean page = printable && !zipped && f.status == 200 && looksLikePage(f.body) && !f.text().contains("type=\"password\"");
-        if (!zipped && !page) throw new ApiException(f.status, "the server did not send the " + noun + " of " + Out.smclSafe(form)
-                + (f.status == 200 ? " in a form ctoapi knows (it sent " + f.body.length + " bytes that are neither a zip file"
-                        + (printable ? " nor a web page" : "") + ")" : " (error " + f.status + ")"), 672);
+        // the import do-file is plain text that Stata reads: not a zip, and not a web page
+        boolean dofile = template && !zipped && f.status == 200 && f.body.length > 0 && !looksLikePage(f.body);
+        if (template ? !dofile : !zipped && !page) throw new ApiException(f.status, "the server did not send the " + noun + " of " + Out.smclSafe(form)
+                + (f.status != 200 ? " (error " + f.status + ")" : template ? " (it sent " + f.body.length + " bytes that are not a do-file)"
+                        : " in a form ctoapi knows (it sent " + f.body.length + " bytes that are neither a zip file"
+                        + (printable ? " nor a web page" : "") + ")"), 672);
 
         Path dir = Main.path(a.get("saving", ".")).toAbsolutePath().normalize();
         boolean replace = a.flag("replace");
@@ -250,12 +266,13 @@ final class ServerForm {
         int cut = name.indexOf('?');
         if (cut >= 0) name = name.substring(0, cut);
         name = name.replaceAll("[^A-Za-z0-9._-]", "_");
-        if (name.isEmpty() || name.startsWith(".")) name = form.replaceAll("[^A-Za-z0-9._-]", "_") + (!printable ? "_template.docx" : page ? "_printable.html" : "_printable.zip");
+        if (name.isEmpty() || name.startsWith(".")) name = form.replaceAll("[^A-Za-z0-9._-]", "_") + (template ? ".do" : !printable ? "_template.docx" : page ? "_printable.html" : "_printable.zip");
+        if (template && !name.toLowerCase().endsWith(".do")) name = name + ".do";
         String main;
         int n = 0;
         try {
             Files.createDirectories(dir);
-            if (!printable || page) {
+            if (!printable || page) {   // (the import do-file is one file too)
                 // one file, saved as it came: the Word template, or the page of a form with no attached files
                 if (page && !name.toLowerCase().endsWith(".html") && !name.toLowerCase().endsWith(".htm"))
                     name = name.replaceAll("\\.[A-Za-z0-9]+$", "") + ".html";
@@ -307,14 +324,143 @@ final class ServerForm {
         Out.local("_ctoapi_dir", slash(dir));
         Out.local("_ctoapi_route", route);
         Out.local("_ctoapi_nfiles", Integer.toString(n));
+        Out.local("_ctoapi_language", lang);
         if (!Out.quiet) {
-            if (printable) {
+            if (template) {
+                Out.line("{txt}SurveyCTO's import do-file for {res}" + Out.smclSafe(form) + "{txt} saved"
+                        + (lang.isEmpty() ? "" : ", with labels in " + Out.smclSafe(lang)) + ": {browse \"" + main + "\"}");
+                Out.line("{txt}(written by SurveyCTO, not by ctoapi: it reads the csv file you export from the server's website;"
+                        + " open it and set the two folders at its top before you run it)");
+            } else if (printable) {
                 Out.line("{txt}Printable copy of {res}" + Out.smclSafe(form) + "{txt} saved"
-                        + (a.flag("rules") ? ", with skip rules and answer checks" : "") + ": {browse \"" + main + "\"}");
+                        + (a.flag("rules") ? ", with skip rules and answer checks" : "") + (lang.isEmpty() ? "" : ", in " + Out.smclSafe(lang))
+                        + ": {browse \"" + main + "\"}");
                 Out.line("{txt}(" + n + " file" + (n == 1 ? "" : "s") + "; open the page in a web browser to print it, or in Word to edit it first)");
             } else {
                 Out.line("{txt}Mail-merge template of {res}" + Out.smclSafe(form) + "{txt} saved: {browse \"" + main + "\"}");
-                Out.line("{txt}(a Word file with one fill-in field for each column of the data)");
+                Out.line("{txt}(a Word file with one fill-in field for each column of the data"
+                        + (type == 0 ? ", shown by field name" : type == 1 ? ", shown by question text" : "") + ")");
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ a form's languages
+
+    /**
+     * The languages of a form as the server lists them: GET /forms/{id}/languages gives
+     * {"defaultIndex":0,"languages":["English","Français",...]} (seen on a real server, 1 Dec 2026; an empty list
+     * for a form whose labels have no language name). A website route, so the website login is used when needed.
+     */
+    static List<String> languages(String form) throws ApiException {
+        String url = Session.baseUrl + "/forms/" + seg(form) + "/languages?t=" + System.currentTimeMillis();
+        Probe.R r = get(url, true);
+        if (!(r.status == 200 && r.text().contains("\"languages\""))) {
+            if (r.status == 404) throw new ApiException(404, "form " + Out.smclSafe(form) + " is not on " + Out.smclSafe(Session.server), 601);
+            if (token == null) login();
+            r = get(url, false);
+        }
+        if (!(r.status == 200 && r.text().contains("\"languages\""))) {
+            if (r.status == 404) throw new ApiException(404, "form " + Out.smclSafe(form) + " is not on " + Out.smclSafe(Session.server), 601);
+            throw new ApiException(r.status, "the server did not give the languages of " + Out.smclSafe(form) + " (error " + r.status + ")", 672);
+        }
+        List<String> out = new ArrayList<>();
+        List<Object> l = Json.asArray(Json.get(Json.parse(r.text()), "languages"));
+        if (l != null) for (Object o : l) if (o != null && o != Json.NULL) out.add(o.toString());
+        return out;
+    }
+
+    /** The server's own spelling of a language the user named (capital letters do not matter); refused if not there. */
+    static String language(String form, String want) throws ApiException {
+        List<String> have = languages(form);
+        for (String l : have) if (l.equals(want)) return l;
+        for (String l : have) if (l.equalsIgnoreCase(want.trim())) return l;
+        if (have.isEmpty()) throw new ApiException(0, "form " + Out.smclSafe(form) + " has no named languages on the server, so language() cannot be used"
+                + " (its labels are in a column called label, not label:English and the like)", 198);
+        throw new ApiException(0, "form " + Out.smclSafe(form) + " has no language " + Out.smclSafe(want) + "; languages there: "
+                + Out.smclSafe(String.join(", ", have)), 198);
+    }
+
+    // ------------------------------------------------------------------ the files attached to a form
+
+    /**
+     * The files attached to the form itself (preloaded lists, pictures, sounds), from the form's file list:
+     * deployedGroupFiles.mediaFiles is {"hhlist.csv":{"filename":"hhlist.csv","downloadLink":"https://server/forms/
+     * {id}/file-attachment/5/download?file=hhlist.csv&as_attachment=true",...}} (a real server, 1 Dec 2026).
+     * A file already in the folder is left alone unless replace is given.
+     */
+    static void attached(Args a) throws ApiException {
+        String form = a.need("form", "a form ID");
+        if (!Session.isConnected()) throw new ApiException(0, "not connected to a SurveyCTO server; run ctoapi connect first", 198);
+        Tls.guard();
+        if (client == null) client = Http.newClient();
+        if (sessionFor != null && !sessionFor.equals(Session.baseUrl)) { cookies.clear(); token = null; sessionFor = null; }
+        Result res = new Result();
+        res.route = token == null ? "api" : "console";
+        Map<String, Object> media = Json.asObject(Json.get(Json.parse(fileList(form, res)), "deployedGroupFiles.mediaFiles"));
+        Map<String, String> links = new LinkedHashMap<>();
+        if (media != null) for (Map.Entry<String, Object> e : media.entrySet()) {
+            String link = Json.getString(e.getValue(), "downloadLink");
+            if (link != null && !link.isEmpty()) links.put(e.getKey(), link);
+        }
+        // files(): only these names (separated by |), each of which must be attached to the form
+        List<String> want = new ArrayList<>();
+        if (a.has("files")) for (String w : a.get("files").split("\\|")) if (!w.trim().isEmpty()) want.add(w.trim());
+        for (String w : want) if (!links.containsKey(w))
+            throw new ApiException(0, "form " + Out.smclSafe(form) + " has no attached file " + Out.smclSafe(w) + (links.isEmpty() ? "; it has none"
+                    : "; attached files: " + Out.smclSafe(String.join(", ", links.keySet()))), 601);
+        Path dir = Main.path(a.get("saving", ".")).toAbsolutePath().normalize();
+        boolean replace = a.flag("replace");
+        int got = 0, here = 0;
+        long bytes = 0;
+        List<String> saved = new ArrayList<>();
+        try {
+            if (!links.isEmpty()) Files.createDirectories(dir);
+            for (Map.Entry<String, String> e : links.entrySet()) {
+                if (!want.isEmpty() && !want.contains(e.getKey())) continue;
+                Http.checkBreak();
+                // the name comes from the server: only its last part is used, so it cannot leave the folder
+                String name = e.getKey().replace('\\', '/');
+                name = CmdAttach.safe(name.substring(name.lastIndexOf('/') + 1));
+                Path out = dir.resolve(name).normalize();
+                if (name.isEmpty() || !out.startsWith(dir))
+                    throw new ApiException(0, "the form has an attached file with an unsafe name (" + Out.smclSafe(e.getKey()) + "); it was not saved", 672);
+                saved.add(slash(out));
+                if (Files.exists(out) && !replace) { here++; continue; }
+                URI at = URI.create(abs(e.getValue()));
+                if (!Session.sameServer(at))
+                    throw new ApiException(0, "the server gave a download link on another address (" + Out.smclSafe(at.getHost())
+                            + "); ctoapi sends your login only to " + Out.smclSafe(Session.server) + ", so it did not download it", 672);
+                Probe.R f = get(abs(e.getValue()), token == null);
+                if (f.status != 200 && token == null) {
+                    login();
+                    f = get(abs(e.getValue()), false);
+                    res.route = "console";
+                }
+                if (f.status != 200) throw new ApiException(f.status, "the server did not send the attached file " + Out.smclSafe(e.getKey())
+                        + " of " + Out.smclSafe(form) + " (error " + f.status + ")", 672);
+                Files.write(out, f.body);
+                bytes += f.body.length;
+                got++;
+            }
+        } catch (IOException e) {
+            throw new ApiException(0, "could not save the attached files to " + slash(dir) + ": " + e.getMessage(), 603);
+        }
+        Out.local("_ctoapi_dir", slash(dir));
+        Out.local("_ctoapi_route", res.route);
+        Out.local("_ctoapi_nfiles", Integer.toString(got + here));
+        Out.local("_ctoapi_downloaded", Integer.toString(got));
+        Out.local("_ctoapi_skipped", Integer.toString(here));
+        Out.local("_ctoapi_filebytes", Long.toString(bytes));
+        // (not called "files": paradata, comments and sensors return a number under that name)
+        Out.local("_ctoapi_filelist", String.join("|", saved));
+        Out.local("_ctoapi_attached", String.join("|", links.keySet()));
+        if (!Out.quiet) {
+            if (links.isEmpty()) Out.line("{txt}(form {res}" + Out.smclSafe(form) + "{txt} has no attached files)");
+            else {
+                Out.line("{txt}Files attached to form {res}" + Out.smclSafe(form) + "{txt}: " + got + " downloaded"
+                        + (here > 0 ? ", " + here + " already here (add replace to download " + (here == 1 ? "it" : "them") + " again)" : "")
+                        + "; folder {browse \"" + slash(dir) + "\"}");
+                for (String f : saved) Out.line("{txt}  " + Out.smclSafe(f.substring(f.lastIndexOf('/') + 1)));
             }
         }
     }

@@ -2,6 +2,24 @@
 
 The newest version is first.
 
+## 1.5.0
+
+Everything other packages for SurveyCTO offered that `ctoapi` did not, found by reading them function by function, plus the long format people asked about.
+
+- **New: one dataset for each level of a form**, `ctoapi data formid, clear bylevel`. The submissions stay in memory and each repeat group goes into its own frame. Every repeat-group row gets `submission_key`, a row number for each level (`members_no`, `plots_no`) and the variables of the rows above it (`carry()` to choose them); the submissions get `_count_`*repeat*. Repeat groups inside repeat groups and side by side are handled; `export(dta)` saves one file per level.
+- **New: a Word file for reviewing the questionnaire**, `ctoapi form formid, review` or `ctoapi form using form.xlsx, review`. Written by `ctoapi` itself: rows shaded by the kind of question, bands for groups and repeat groups, a legend, skip rules and answer checks, any of the form's languages, right-to-left scripts set right to left.
+- **New: a do-file that labels**, `ctoapi form ..., dofile(file.do)`, for data with SurveyCTO's column names that did not come through `ctoapi`.
+- **New: the files attached to a form**, `ctoapi form formid, attached [files()]`.
+- **New: SurveyCTO's own import do-file**, `ctoapi form formid, dotemplate [language()]`.
+- **New options:** `language()` on `printable`; `fields(names|labels|both)` on `mailmerge`; `dropempty` on `ctoapi data`; `orignames` on `ctoapi sync` with `export(csv)`.
+- `export(xlsx)`: the variables sheet also lists the SurveyCTO column each variable came from.
+- New test form `realserver/ctoapi_test_lang.xlsx` (six languages; nested and side-by-side repeat groups). The practice server's `fieldwork` form has nested and side-by-side repeat groups too.
+- Fixed: `ctoapi sync ..., export(csv)` broke a submission into two rows of the csv file when an answer was typed on several lines and held no comma (also so in 1.4.14); every text is now inside double quotes. The same for `ctoapi form ..., save(file.csv)`.
+- Fixed: in long format, `meta-instanceID` was listed as "not in the form"; it is a column SurveyCTO adds itself.
+- Fixed: a self-test check for `ctoapi role` that could not fail; wording that said a download link works only once (a browser test showed otherwise).
+- Tested: 443 of 443 checks on the practice server; 135 of 135 on a real server (SurveyCTO 2.86), where `bylevel` was checked value by value against two interviews entered for the purpose; 458 Java self-test checks. One of each new file was saved from the real server and opened.
+- Found by the first Stata run and fixed before release: the list of saved attached files was first returned as `r(files)`, a name `ctoapi paradata`, `comments` and `sensors` already use for a number, which stopped those three with "type mismatch". It is `r(filelist)`.
+
 ## 1.4.14
 
 For SurveyCTO 2.86 (30 November 2026), which changed workflow profiles. The API still has 53 operations; none was added or removed.

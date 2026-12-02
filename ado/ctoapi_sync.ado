@@ -1,4 +1,4 @@
-*! ctoapi_sync 1.4.14  01dec2026  Fahad Mirza
+*! ctoapi_sync 1.5.0  01dec2026  Fahad Mirza
 *! ctoapi sync formid using file.dta [, review() key() id() full clear xlsform() enumerator() respid()
 *!     target() short() days() notes export() exportdir() nosummary]
 *! Keeps a local copy of a form up to date: the first run downloads everything,
@@ -10,7 +10,7 @@ program define ctoapi_sync, rclass
         ID(name) FULL CLEAR VERbose                                            ///
         XLSform(string) LANGuage(string) FORMLinks(string) NOLABels NOVALuelabels ///
         NOSUMmary ENUMerator(string) RESPid(string) TARget(integer 0)          ///
-        SHORT(real 15) DAYS(integer 7) NOTES EXPort(string) EXPORTDir(string) TIMEZone(string)]
+        SHORT(real 15) DAYS(integer 7) NOTES EXPort(string) EXPORTDir(string) TIMEZone(string) ORIGnames]
     * paths may be typed with \ or /, and ~ stands for the home folder
     foreach o in using key xlsform exportdir {
         if `"``o''"' != "" _ctoapi_path `o' `"``o''"'
@@ -119,7 +119,7 @@ program define ctoapi_sync, rclass
             local ex : list ex - json
         }
         if `"`ex'"' != "" {
-            _ctoapi_export, form(`form') what(`ex') main(`c(frame)') dir(`exportdir') localcsv
+            _ctoapi_export, form(`form') what(`ex') main(`c(frame)') dir(`exportdir') localcsv `orignames'
             return local exported `"`r(exported)'"'
             if `"`r(synced)'"' != "" return local synced `"`r(synced)'"'
         }

@@ -65,3 +65,17 @@ notes
 Survey data usually contains personal information. If you export into a folder that a cloud service copies (OneDrive, Dropbox, Google Drive, iCloud), `ctoapi` prints a note so that you can decide whether that is allowed under your data protection plan. `ctoapi` does not encrypt the files it saves; your computer's disk encryption (BitLocker on Windows, FileVault on Mac) is what protects them.
 
 Next: [When something goes wrong](12-troubleshooting.md)
+
+## Reading a csv file back into Stata
+
+An interviewer's note can run over several lines. In the csv file such a note sits inside double quotes and still belongs to one row. Excel, R and Python read that correctly on their own. Stata needs to be told:
+
+```stata
+import delimited using "exports/household_20261129_213201.csv", clear ///
+    varnames(1) bindquote(strict) maxquotedrows(unlimited) encoding("utf-8")
+```
+
+- `bindquote(strict)` keeps a quoted note with line breaks in one row.
+- `maxquotedrows(unlimited)` is needed when one note has 20 lines or more; without it Stata stops with "Unmatched quote exceeded 20 lines".
+
+The `.dta` file needs none of this, so prefer it when the reader uses Stata.

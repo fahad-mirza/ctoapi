@@ -299,6 +299,17 @@ final class CmdForm {
         return null;
     }
 
+    /**
+     * The label of a column SurveyCTO adds itself, or null when the column is not one of them.
+     * In long format the submission's ID arrives under its group, as meta-instanceID.
+     */
+    static String system(String col) {
+        String sys = SYSTEM.get(col);
+        if (sys == null && col.startsWith("SET-OF-")) sys = "Link to the rows of repeat group " + col.substring(7);
+        if (sys == null && (col.equals("meta-instanceID") || col.equals("meta-instanceName"))) sys = SYSTEM.get(col.substring(5));
+        return sys;
+    }
+
     /** ctoapi data ..., form(): labels, value labels and links on the dataset in memory. */
     static void apply(Args a) throws ApiException {
         FormDef f = load(a);
@@ -316,8 +327,7 @@ final class CmdForm {
             Match m = match(f, orig);
             if (m == null && !orig.equals(name)) m = match(f, name);
             if (m == null) {
-                String sys = SYSTEM.get(orig);
-                if (sys == null && orig.startsWith("SET-OF-")) sys = "Link to the rows of repeat group " + orig.substring(7);
+                String sys = system(orig);
                 if (sys == null && name.startsWith("SET_OF_")) sys = "Link to the rows of repeat group " + name.substring(7);
                 if (sys != null) {
                     system++;

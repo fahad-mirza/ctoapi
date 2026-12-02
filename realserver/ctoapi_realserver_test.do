@@ -191,6 +191,8 @@ quietly count if formid == "`sform'"
 local has_secure = r(N) > 0
 quietly count if formid == "ctoapi_test_groups"
 local has_groups = r(N) > 0
+quietly count if formid == "ctoapi_test_lang"
+local has_lang = r(N) > 0
 
 * ---------------------------------------------------------------- form definitions from the server (probe)
 * The REST API has no endpoint for form definitions. This tries two other routes on SurveyCTO servers:
@@ -369,6 +371,27 @@ ck "sync xlsform(server): the file remembers the server" "`ff'" == "server"
 try "sync again without xlsform()" : ctoapi sync `form' using `"`tmp'/sync"', clear nosummary
 local l : variable label age
 ck "sync: the server's form applied again on a later run" `"`l'"' == "Respondent age"
+* a csv written from the saved copy: an answer typed on several lines must stay one row.
+* maxquotedrows(unlimited): Stata's import stops at 20 lines inside one answer unless told otherwise
+foreach on in plain orignames {
+    local onopt = cond("`on'" == "orignames", "orignames", "")
+    try "sync export(csv) `on'" : ctoapi sync `form' using `"`tmp'/sync"', clear nosummary export(csv) exportdir(`"`tmp'/sync_csv_`on'"') `onopt'
+    local of : word 1 of `r(exported)'
+    local nsub = _N
+    quietly count if strpos(notes, char(10)) > 0
+    local nmem = r(N)
+    capture frame drop _csvback
+    frame create _csvback
+    frame _csvback {
+        capture noisily import delimited using `"`of'"', clear varnames(1) bindquote(strict) maxquotedrows(unlimited) stringcols(_all) encoding("utf-8")
+        local nback = _N
+        capture quietly count if strpos(notes, char(10)) > 0
+        local nbr = cond(_rc, -1, r(N))
+    }
+    frame drop _csvback
+ck "sync export(csv) `on': read back, one row for each submission, line breaks kept" `nback' == `nsub' & `nbr' == `nmem'
+    info sync export(csv) `on': `nsub' submissions, `nback' rows read back, `nmem' with an answer on several lines
+}
 
 * ---------------------------------------------------------------- form definition, monitoring summary, links, export
 local xf `"`rsdir'/ctoapi_test.xlsx"'
@@ -824,10 +847,167 @@ else {
     if `grc' == 0 info printable copy of a form without attached files: `gn' file(s), saved as `gfile'
 }
 
+* ---------------------------------------------------------------- 1.5.0: more files about a form
+* SurveyCTO's own import do-file, the two other mail-merge templates, and the form's attached files
+capture noisily ctoapi form `form', dotemplate saving(`"`tmp'/files150"')
+local trc = _rc
+local tfile `"`r(file)'"'
+capture confirm file `"`tfile'"'
+ck "SurveyCTO's import do-file of `form' saved" `trc' == 0 & _rc == 0 & strpos(`"`tfile'"', "import_`form'.do") > 0
+foreach k in names labels {
+    capture noisily ctoapi form `form', mailmerge fields(`k') saving(`"`tmp'/files150/mm_`k'"')
+    local mrc = _rc
+    capture confirm file `"`r(file)'"'
+    ck "mail-merge template of `form' with fields(`k') saved" `mrc' == 0 & _rc == 0
+}
+capture noisily ctoapi form `form', attached saving(`"`tmp'/files150/attached"')
+local arc = _rc
+local adl = r(downloaded)
+local aat `"`r(attached)'"'
+capture confirm file `"`tmp'/files150/attached/hhlist.csv"'
+ck "attached file of `form' (hhlist.csv) downloaded" `arc' == 0 & _rc == 0 & `adl' >= 1
+if `arc' == 0 info files attached to `form': `aat'; login used: `r(route)'
+capture noisily ctoapi form `form', attached saving(`"`tmp'/files150/attached"')
+ck "attached file already there is left alone" _rc == 0 & r(downloaded) == 0 & r(skipped) >= 1
+capture noisily ctoapi form `form', printable language(Klingon) saving(`"`tmp'/files150"')
+ck "language() on a form with no named languages, or with another language, is refused" _rc == 198
+
+* the two documents ctoapi writes itself
+capture noisily ctoapi form `form', review saving(`"`tmp'/files150"')
+local rrc = _rc
+local rrows = r(n_rows)
+capture confirm file `"`r(file)'"'
+ck "review document of `form' written" `rrc' == 0 & _rc == 0 & `rrows' > 5
+capture noisily ctoapi form `form', dofile(`"`tmp'/files150/labels.do"')
+local drc = _rc
+ck "labelling do-file of `form' written" `drc' == 0
+* run it on data downloaded without the form: the questions must get their labels
+ctoapi data `form', clear nosummary
+capture noisily do `"`tmp'/files150/labels.do"'
+local drc = _rc
+local l : variable label hhid
+ck "labelling do-file runs on the downloaded data and labels hhid" `drc' == 0 & `"`l'"' != "" & `"`l'"' != "hhid"
+info after the labelling do-file, hhid is labelled: `l'
+
+* one dataset for each level, on the form with a repeat group inside a repeat group
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+capture noisily ctoapi data `form', clear bylevel nosummary
+local brc = _rc
+local blv `"`r(levels)'"'
+local nlev = r(n_levels)
+ck "bylevel on `form' runs" `brc' == 0 & `nlev' >= 2
+if `brc' == 0 {
+    info bylevel on `form': levels `blv'
+    capture frame rep_members: isid submission_key members_no
+    ck "bylevel: submission_key and members_no identify a member row" _rc == 0
+    capture frame rep_members: confirm variable hhid
+    ck "bylevel: a member row carries hhid from its submission" _rc == 0
+    capture frame rep_plots: describe, short
+    if !_rc {
+        frame rep_plots: local np = _N
+        if `np' > 0 {
+            capture frame rep_plots: isid submission_key members_no plots_no
+            ck "bylevel: submission, member number and plot number identify a plot row" _rc == 0
+            capture frame rep_plots: confirm variable hhid member_name
+            ck "bylevel: a plot row carries its member's name and its submission's hhid" _rc == 0
+        }
+        else info the plots repeat group of `form' has no rows yet, so its level was not checked
+    }
+}
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+capture noisily ctoapi data `form', clear since(2000-01-01) nosummary dropempty
+local erc = _rc
+local ekd `"`r(k_dropped)'"'
+local edl `"`r(dropped)'"'
+ck "dropempty runs" `erc' == 0
+if `erc' == 0 info dropempty on `form' dropped `ekd' column(s): `edl'
+
+* Optional: the form ctoapi_test_lang (in this folder): six languages, a repeat group inside a repeat
+* group (plots inside members) and one beside them (assets). Enter the two submissions described in
+* this folder's README (households 501 and 502) for the last checks.
+if !`has_lang' info no form ctoapi_test_lang on the server: languages and side-by-side repeat groups were not tested (upload ctoapi_test_lang.xlsx to test them)
+else {
+    local li 0
+    foreach lg in "English" "Français" "Hindi" "Urdu" "العربية" "中文" {
+        local ++li
+        capture noisily ctoapi form ctoapi_test_lang, printable rules language("`lg'") saving(`"`tmp'/files150/print_`li'"')
+        local lrc = _rc
+        local lgot `"`r(language)'"'
+        capture confirm file `"`r(file)'"'
+        ck "printable copy in `lg'" `lrc' == 0 & _rc == 0 & `"`lgot'"' == "`lg'"
+    }
+    capture noisily ctoapi form ctoapi_test_lang, printable language(urdu) saving(`"`tmp'/files150/print_lower"')
+    ck "language(): capital letters do not matter" _rc == 0 & "`r(language)'" == "Urdu"
+    capture noisily ctoapi form ctoapi_test_lang, printable language(Klingon) saving(`"`tmp'/files150"')
+    ck "language(): one the form does not have is refused" _rc == 198
+    capture noisily ctoapi form ctoapi_test_lang, dotemplate language("Français") saving(`"`tmp'/files150/tmpl_fr"')
+    ck "import do-file in French" _rc == 0 & "`r(language)'" == "Français"
+    foreach lg in "English" "Urdu" "中文" {
+        local ++li
+        capture noisily ctoapi form ctoapi_test_lang, review language("`lg'") saving(`"`tmp'/files150/review_`li'"')
+        local lrc = _rc
+        capture confirm file `"`r(file)'"'
+        ck "review document in `lg'" `lrc' == 0 & _rc == 0 & r(n_repeats) == 3
+    }
+    capture noisily ctoapi form ctoapi_test_lang, attached saving(`"`tmp'/files150/att_none"')
+    ck "a form with no attached files: nothing to download, no error" _rc == 0 & r(nfiles) == 0
+
+    foreach fr in rep_members rep_plots rep_assets {
+        capture frame drop `fr'
+    }
+    capture noisily ctoapi data ctoapi_test_lang, clear bylevel xlsform(server) language("Français") nosummary
+    local brc = _rc
+    local nlev = r(n_levels)
+    local nsub = _N
+    if `brc' != 0 | `nsub' == 0 info ctoapi_test_lang has no submissions yet (or bylevel failed with r(`brc')), so its level datasets were not checked
+    else {
+        ck "bylevel on the six-language form: four levels" `nlev' == 4
+        local mt : char meta_instanceID[ctoapi_type]
+        ck "long format: meta-instanceID is known as a column SurveyCTO adds" "`mt'" == "surveycto column"
+        * a household ID made of digits only may arrive as a number: compare it as text everywhere
+        foreach fr in `c(frame)' rep_members rep_plots rep_assets {
+            capture frame `fr': confirm numeric variable hhid
+            if !_rc frame `fr': quietly tostring hhid, replace
+        }
+        local l : variable label region
+        ck "labels in the language asked for (French)" `"`l'"' == "Région"
+        capture frame rep_plots: isid submission_key members_no plots_no
+        ck "bylevel: a plot row is identified by submission, member number and plot number" _rc == 0
+        capture frame rep_assets: confirm variable members_no
+        ck "bylevel: assets, beside members, has no member number" _rc != 0
+        * the two submissions the README asks for: households 501 and 502
+        quietly count if inlist(hhid, "501", "502")
+        if r(N) == 2 & `nsub' == 2 {
+            frame rep_members: local nm = _N
+            frame rep_plots: local np = _N
+            frame rep_assets: local na = _N
+            ck "bylevel: 3 members, 3 plots and 2 assets from the two submissions" `nm' == 3 & `np' == 3 & `na' == 2
+            frame rep_plots: quietly count if member_name == "Amina" & hhid == "501" & members_no == 2 & inlist(plots_no, 1, 2)
+            local a1 = r(N)
+            frame rep_plots: quietly count if member_name == "Grace" & hhid == "502" & members_no == 1 & plots_no == 1 & abs(plot_size - 0.8) < 0.0001
+            ck "bylevel: Amina's two plots and Grace's one carry the right member and household" `a1' == 2 & r(N) == 1
+            frame rep_assets: quietly count if hhid == "501" & inlist(asset_name, "Bicycle", "Radio")
+            ck "bylevel: both assets belong to household 501" r(N) == 2
+            quietly count if (hhid == "501" & _count_members == 2 & _count_plots == 2 & _count_assets == 2) | (hhid == "502" & _count_members == 1 & _count_plots == 1 & _count_assets == 0)
+            ck "bylevel: each submission counts its members, plots and assets" r(N) == 2
+            frame rep_members: quietly count if member_name == "Yusuf" & _count_plots == 0
+            ck "bylevel: a member with no plots has a count of 0 and no plot rows" r(N) == 1
+        }
+        else info ctoapi_test_lang does not hold exactly the two submissions 501 and 502 (it has `nsub'), so their values were not checked
+    }
+    foreach fr in rep_members rep_plots rep_assets {
+        capture frame drop `fr'
+    }
+}
+
 * ---------------------------------------------------------------- tidy up
 ctoapi disconnect
 clear
-foreach fr in rep_members rep_plots cb cbs {
+foreach fr in rep_members rep_plots rep_assets cb cbs {
     capture frame drop `fr'
 }
 local subs : dir `"`tmp'"' dirs "*"

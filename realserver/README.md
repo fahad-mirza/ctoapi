@@ -9,6 +9,7 @@ Everything here is for testing only. None of it is part of the ctoapi package.
 | `ctoapi_test_v3.xlsx` | Version 2611291: adds three things. `visit_time` is a time-only question: type the time shown on your clock, so the test can tell which clock time-only answers come on. `starttime_local_text` is a calculate field that records the browser's or phone's own clock at the start, which gives the time zone. `field_comments` is a comments field: add a comment to any question: in the browser, open **Options** at the top of the screen and choose **Add comment** (on a phone: the three-dot menu or the pencil button). |
 | `ctoapi_test_secure.xlsx` | The same form, encrypted (form ID `ctoapi_test_secure`). |
 | `ctoapi_test_groups.xlsx` | A small second form (form ID `ctoapi_test_groups`) with no attached files. It has a group (`household`), a group inside that group (`dwelling`) and a repeat group (`members`). It tests the printable copy of a form without attached files, which the server sends as one web page, and `groupnames` on the mail-merge template. |
+| `ctoapi_test_lang.xlsx` | A third form (form ID `ctoapi_test_lang`) with no attached files. Its questions are in six languages (English, French, Hindi, Arabic, Urdu, Chinese), and it has a repeat group inside a repeat group (`plots` inside `members`) and one beside them (`assets`). It tests `language()`, the review document and `bylevel`. |
 | `ctoapi_test_PRIVATE_key.pem` | The private key for the encrypted form. It is a test key that comes with this kit, so never use it for real data. |
 | `hhlist.csv` | Household list (30 households) that the form looks up regions in. Attach it to both forms. |
 | `ctoapi_push.ado`, `ctoapi_push.jar` | Sends made-up submissions to a form, the way SurveyCTO Collect does. The SurveyCTO API has no way to create submissions, so this uses the same submission address the Collect app uses. |
@@ -60,3 +61,18 @@ The test makes one workflow profile, changes it and removes it. To test attachin
 To test the printable copy of a form that has no attached files, and `groupnames` on a form with groups of its own, upload `ctoapi_test_groups.xlsx` on the Design tab (no media files, no submissions needed). The test then runs two more checks; without that form it says so and moves on.
 
 The test also fetches the printable copy and the mail-merge template of `ctoapi_test` and reports which login the server accepted for them.
+
+## The third form: languages and repeat groups (optional, for 1.5.0)
+
+Upload `ctoapi_test_lang.xlsx` on the Design tab (no attached files). Then fill it in twice in the browser, in English, with exactly these answers, so that the test can check every row:
+
+**Submission 1:** Household ID `501`, Region North.
+- Member 1: name `Yusuf`, age `41`, farms plots: No.
+- Member 2: name `Amina`, age `34`, farms plots: Yes. Plot 1: size `0.5`, crop Maize. Plot 2: size `1.2`, crop Rice.
+- Asset 1: `Bicycle`, how many `2`. Asset 2: `Radio`, how many `1`.
+
+**Submission 2:** Household ID `502`, Region South.
+- Member 1: name `Grace`, age `29`, farms plots: Yes. Plot 1: size `0.8`, crop Beans.
+- No assets.
+
+Without the form the test says so and moves on. With the form but other submissions, it runs the checks that do not depend on the values.

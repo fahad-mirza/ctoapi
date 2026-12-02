@@ -1,4 +1,4 @@
-*! ctoapi_role 1.4.14  01dec2026  Fahad Mirza
+*! ctoapi_role 1.5.0  01dec2026  Fahad Mirza
 *! ctoapi role roleid [, group(#)]   -- a role's permissions (GET /api/v2/roles/{roleId})
 program define ctoapi_role, rclass
     version 17

@@ -359,7 +359,8 @@ public final class SelfTest {
         mock("/mock/wflegacy?on=0");
         mock("/mock/wfplan?premium=1");
         check("wf clean up", call("workflow", "sub=delete", "pid=" + sid) == 0 && call("workflow", "sub=delete", "pid=" + wid) == 0);
-        check("role: times shown in the usual format", call("role", "role=enumerator") == 0 && !SFIToolkit.log.toString().matches("(?s).*\\d{4}-\\d\\d-\\d\\dT\\d\\d:.*"));
+        check("role: times shown in the usual format", call("role", "role=enumerator") == 0 && SFIToolkit.log.toString().contains("Created on: {res}01 Dec 2026 15:20:03 UTC")
+                && !SFIToolkit.log.toString().contains("2026-12-01T15:20:03"));
 
         System.out.println("== ai");
         check("ai needs capability", call("ai", "sub=submit", "forms=household") == 198);
@@ -722,6 +723,52 @@ public final class SelfTest {
         check("printable copy: looksLikePage tells a page from other bytes", ServerForm.looksLikePage("\n <html>".getBytes(StandardCharsets.UTF_8))
                 && ServerForm.looksLikePage(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, '<'}) && !ServerForm.looksLikePage("{\"error\":1}".getBytes(StandardCharsets.UTF_8))
                 && !ServerForm.looksLikePage(new byte[0]));
+        // ---- 1.5.0: language, template fields, SurveyCTO's import do-file, the form's attached files
+        System.out.println("== form files, 1.5.0");
+        Path ffd = tmp.resolve("formfiles");
+        check("import do-file: saved as it came", call("formdocs", "form=household", "what=dotemplate", "saving=" + ffd) == 0
+                && L("file").endsWith("/import_household.do") && "1".equals(L("nfiles"))
+                && new String(Files.readAllBytes(ffd.resolve("import_household.do")), StandardCharsets.UTF_8).contains("label variable age \"Age of respondent\""));
+        check("import do-file: refuses to overwrite without replace", call("formdocs", "form=household", "what=dotemplate", "saving=" + ffd) == 602);
+        check("import do-file: in a language, whatever the capital letters", call("formdocs", "form=household", "what=dotemplate", "language=french", "saving=" + ffd, "replace=1") == 0
+                && "French".equals(L("language"))
+                && new String(Files.readAllBytes(ffd.resolve("import_household.do")), StandardCharsets.UTF_8).contains("\u00c2ge"));
+        check("language: one the form does not have is refused, with the list", call("formdocs", "form=household", "what=printable", "language=Klingon", "saving=" + ffd) == 198);
+        check("language: a form with no named languages", call("formdocs", "form=longnames", "what=printable", "language=English", "saving=" + ffd) == 198);
+        check("printable copy in a language", call("formdocs", "form=household", "what=printable", "language=French", "saving=" + ffd) == 0
+                && new String(Files.readAllBytes(ffd.resolve("household_printable.html")), StandardCharsets.UTF_8).contains("\u00c2ge"));
+        java.util.function.Function<Path, String> docText = (Path z) -> {
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(z.toFile())) {
+                return new String(zf.getInputStream(zf.getEntry("word/document.xml")).readAllBytes(), StandardCharsets.UTF_8);
+            } catch (Exception e) { return "unreadable: " + e; }
+        };
+        check("mail-merge template: field names only", call("formdocs", "form=household", "what=mailmerge", "fields=names", "saving=" + ffd) == 0
+                && docText.apply(ffd.resolve("household_template.docx")).contains("<w:t>hhid</w:t>")
+                && !docText.apply(ffd.resolve("household_template.docx")).contains("Household ID"));
+        check("mail-merge template: question texts only", call("formdocs", "form=household", "what=mailmerge", "fields=labels", "saving=" + ffd, "replace=1") == 0
+                && docText.apply(ffd.resolve("household_template.docx")).contains("<w:t>Household ID</w:t>"));
+        check("mail-merge template: both, as before", call("formdocs", "form=household", "what=mailmerge", "saving=" + ffd, "replace=1") == 0
+                && docText.apply(ffd.resolve("household_template.docx")).contains("Household ID (hhid)"));
+        check("mail-merge template: fields() takes names, labels or both", call("formdocs", "form=household", "what=mailmerge", "fields=some", "saving=" + ffd) == 198);
+
+        Path atd = tmp.resolve("attached");
+        check("attached files: downloaded", call("formattached", "form=household", "saving=" + atd) == 0 && "1".equals(L("downloaded")) && "0".equals(L("skipped"))
+                && "hhlist.csv".equals(L("attached")) && L("filelist").endsWith("/attached/hhlist.csv")
+                && new String(Files.readAllBytes(atd.resolve("hhlist.csv")), StandardCharsets.UTF_8).startsWith("hhid,region"));
+        check("attached files: a file already there is left alone", call("formattached", "form=household", "saving=" + atd) == 0
+                && "0".equals(L("downloaded")) && "1".equals(L("skipped")) && "1".equals(L("nfiles")));
+        check("attached files: replace downloads again", call("formattached", "form=household", "saving=" + atd, "replace=1") == 0 && "1".equals(L("downloaded")));
+        Path atd2 = tmp.resolve("attached2");
+        check("attached files: only the one asked for", call("formattached", "form=secure_form", "files=villages.csv", "saving=" + atd2) == 0
+                && "1".equals(L("downloaded")) && Files.exists(atd2.resolve("villages.csv")) && !Files.exists(atd2.resolve("hhlist.csv"))
+                && "hhlist.csv|villages.csv".equals(L("attached")));
+        check("attached files: all of them", call("formattached", "form=secure_form", "saving=" + atd2) == 0 && "1".equals(L("downloaded"))
+                && "1".equals(L("skipped")) && "2".equals(L("nfiles")) && Files.exists(atd2.resolve("hhlist.csv")));
+        check("attached files: a name the form does not have", call("formattached", "form=household", "files=nosuch.csv", "saving=" + atd) == 601);
+        Path atd3 = tmp.resolve("attached3");
+        check("attached files: a form with none", call("formattached", "form=longnames", "saving=" + atd3) == 0 && "0".equals(L("nfiles")) && !Files.exists(atd3));
+        check("attached files: unknown form", call("formattached", "form=nosuch", "saving=" + atd3) == 601);
+
         mock("/mock/consoleonly?on=1");
         ServerForm.forget();
         check("printable copy: falls back to the website login and its security token",
@@ -729,7 +776,85 @@ public final class SelfTest {
         ServerForm.forget();
         check("fetch: falls back to the console login", call("formfetch", "form=secure_form") == 0 && "console".equals(L("route")));
         check("form ID: codebook from the server", call("form", "file=" + L("file")) == 0 && "household".equals(L("form_id")));
+        Path ffd2 = tmp.resolve("formfiles2");
+        check("import do-file and attached files through the website login", call("formdocs", "form=household", "what=dotemplate", "language=French", "saving=" + ffd2) == 0
+                && "console".equals(L("route")) && call("formattached", "form=household", "saving=" + ffd2) == 0 && "1".equals(L("downloaded")));
         mock("/mock/consoleonly?on=0");
+
+        System.out.println("== review document and labelling do-file (written by ctoapi itself)");
+        Path rd = tmp.resolve("review");
+        java.util.function.Function<Path, String> rdoc = (Path z) -> {
+            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(z.toFile())) {
+                String x = new String(zf.getInputStream(zf.getEntry("word/document.xml")).readAllBytes(), StandardCharsets.UTF_8);
+                // every part must be well-formed XML, or Word will not open the file
+                for (java.util.Enumeration<? extends java.util.zip.ZipEntry> en = zf.entries(); en.hasMoreElements(); ) {
+                    java.util.zip.ZipEntry ze = en.nextElement();
+                    javax.xml.parsers.DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(zf.getInputStream(ze));
+                }
+                return x;
+            } catch (Exception e) { return "unreadable: " + e; }
+        };
+        check("review: a Word file is written from a form file", call("formreview", "file=../test/household_form.xlsx", "saving=" + rd) == 0
+                && L("file").endsWith("/household_review.docx") && Files.exists(rd.resolve("household_review.docx")) && Integer.parseInt(L("n_rows")) >= 15);
+        String rx = rdoc.apply(rd.resolve("household_review.docx"));
+        check("review: well-formed, with the questions, their choices and their rules", !rx.startsWith("unreadable") && rx.contains("Age of respondent")
+                && rx.contains(">age") && rx.contains("${consent}") && rx.contains("Rice") && rx.contains("Colours used in this document"));
+        check("review: rows are shaded by the kind of question, groups and repeat groups have bands",
+                rx.contains("w:fill=\"" + FormDocs.FAMILY.get("number")[1] + "\"") && rx.contains("w:fill=\"" + FormDocs.FAMILY.get("one")[1] + "\"")
+                && rx.contains("Repeat group: ") && rx.contains("Group: ") && rx.contains("w:orient=\"landscape\""));
+        check("review: calculations and automatic fields are left out unless asked", !rx.contains("Filled in automatically")
+                && call("formreview", "file=../test/household_form.xlsx", "saving=" + rd, "replace=1", "all=1") == 0
+                && rdoc.apply(rd.resolve("household_review.docx")).contains("Filled in automatically"));
+        check("review: refuses to overwrite without replace", call("formreview", "file=../test/household_form.xlsx", "saving=" + rd) == 602);
+        check("review: in another language of the form", call("formreview", "file=../test/household_form.xlsx", "language=french", "saving=" + rd, "replace=1") == 0
+                && "French".equals(L("language")) && rdoc.apply(rd.resolve("household_review.docx")).contains("\u00c2ge"));
+        check("review: a language the form does not have", call("formreview", "file=../test/household_form.xlsx", "language=Klingon", "saving=" + rd, "replace=1") == 198);
+        check("review: language() on a form with none", call("formreview", "file=../test/longnames_form.xlsx", "language=English", "saving=" + rd) == 198);
+        byte[] r1 = Files.readAllBytes(rd.resolve("household_review.docx"));
+        call("formreview", "file=../test/household_form.xlsx", "language=French", "saving=" + rd, "replace=1");
+        check("review: the same form gives the same file, byte for byte", java.util.Arrays.equals(r1, Files.readAllBytes(rd.resolve("household_review.docx"))));
+        check("review: from the form on the server", call("formfetch", "form=household") == 0
+                && call("formreview", "file=" + L("file"), "saving=" + tmp.resolve("review_srv")) == 0 && L("file").endsWith("/household_review.docx"));
+        check("review: a form with awkward names and no groups", call("formreview", "file=../test/longnames_form.xlsx", "saving=" + rd) == 0
+                && !rdoc.apply(rd.resolve("longnames_review.docx")).startsWith("unreadable"));
+        check("review: the practice fieldwork form", call("formreview", "file=../test/fieldwork_form.xlsx", "saving=" + rd, "all=1") == 0
+                && !rdoc.apply(Path.of(L("file"))).startsWith("unreadable"));
+        // six languages, two of them written right to left, a repeat inside a repeat and one beside it
+        String tl = "../realserver/ctoapi_test_lang.xlsx";
+        for (String lg : new String[] {"English", "Fran\u00e7ais", "Hindi", "\u0627\u0644\u0639\u0631\u0628\u064a\u0629", "Urdu", "\u4e2d\u6587"}) {
+            Path od = tmp.resolve("review_" + Integer.toHexString(lg.hashCode()));
+            int rc = call("formreview", "file=" + tl, "language=" + lg, "saving=" + od);
+            String x = rc == 0 ? rdoc.apply(od.resolve("ctoapi_test_lang_review.docx")) : "unreadable: rc " + rc;
+            boolean rtl = lg.equals("Urdu") || lg.startsWith("\u0627");
+            check("review: test form in " + lg + (rtl ? " (right to left)" : ""), !x.startsWith("unreadable") && lg.equals(L("language"))
+                    && x.contains("member_name") && (rtl == x.contains("<w:bidi/>")) && "2".equals(String.valueOf(Integer.parseInt(L("n_repeats")) - 1)));
+        }
+        check("review: right-to-left is told from the letters", FormDocs.rightToLeft("\u0627\u0633\u0645 \u0627\u0644\u0641\u0631\u062f") && !FormDocs.rightToLeft("Member name")
+                && !FormDocs.rightToLeft("") && FormDocs.xml("a<b & \"c\"\u0001").equals("a&lt;b &amp; &quot;c&quot;"));
+
+        Path dd = tmp.resolve("dofile");
+        check("do-file: written from a form file", call("formdofile", "file=../test/household_form.xlsx", "dofile=" + dd.resolve("labels.do")) == 0
+                && L("file").endsWith("/dofile/labels.do") && Integer.parseInt(L("n_fields")) >= 15 && Integer.parseInt(L("n_valuelabels")) >= 2);
+        String dt = new String(Files.readAllBytes(dd.resolve("labels.do")), StandardCharsets.UTF_8);
+        check("do-file: variable labels, answer labels, repeat depth and tick-several columns", dt.contains("_ctoapi_lab age 0 `\"Age of respondent\"'")
+                && dt.contains("label define yesno 1 `\"Yes\"', modify") && dt.contains("_ctoapi_lab main_crop 0 `\"") && dt.contains(" crop\n")
+                && dt.contains("_ctoapi_lab member_name 1 `\"Member name\"'") && dt.contains("_ctoapi_lab plot_size 2 `\"Plot size\"'")
+                && dt.contains("_ctoapi_lab starttime 0 `\"Date and time the interview started\"'") && dt.contains("program define _ctoapi_lab")
+                && dt.trim().endsWith("program drop _ctoapi_lab"));
+        check("do-file: no line can be read by Stata as a macro", !dt.replace("`stem'", "").replace("`depth'", "").replace("`lab'", "").replace("`vl'", "")
+                .replace("`s'", "").replace("`all'", "").replace("`more'", "").replace("`v'", "").replace("`tail'", "").replace("`nums'", "")
+                .replace("`show'", "").replace("`tries'", "").replace("`=lower(\"\")'", "").replace("`: word count '", "").replace("`\"", "").contains("`")
+                && !dt.contains("${"));
+        check("do-file: refuses to overwrite without replace", call("formdofile", "file=../test/household_form.xlsx", "dofile=" + dd.resolve("labels.do")) == 602);
+        check("do-file: .do is added to the name, and a language can be chosen", call("formdofile", "file=../test/household_form.xlsx", "language=French", "dofile=" + dd.resolve("fr")) == 0
+                && Files.exists(dd.resolve("fr.do")) && new String(Files.readAllBytes(dd.resolve("fr.do")), StandardCharsets.UTF_8).contains("\u00c2ge"));
+        check("do-file: text Stata would read as its own symbols is made safe", FormDocs.stata("Price in $US for ${name} `x' \"q\"'", 0).equals("Price in $ US for [name] 'x' \"q\" '")
+                && FormDocs.stata("abcdefghij", 8).equals("abcde..."));
+        check("do-file: awkward names are passed over, not written", call("formdofile", "file=../test/longnames_form.xlsx", "dofile=" + dd.resolve("ln.do")) == 0
+                && Integer.parseInt(L("n_skipped")) >= 1 && new String(Files.readAllBytes(dd.resolve("ln.do")), StandardCharsets.UTF_8).contains("* ---- passed over")
+                && new String(Files.readAllBytes(dd.resolve("ln.do")), StandardCharsets.UTF_8).contains("ctoapi_yesno"));
+        check("do-file: six-language test form", call("formdofile", "file=" + tl, "language=Urdu", "dofile=" + dd.resolve("ur.do")) == 0
+                && new String(Files.readAllBytes(dd.resolve("ur.do")), StandardCharsets.UTF_8).contains("_ctoapi_lab plot_size 2 `\""));
 
         System.out.println("== security");
         check("connect again", call("connect", "server=" + base, "username=tester", "password=secret", "ratelimit=100000") == 0);
@@ -881,7 +1006,7 @@ public final class SelfTest {
         Path abc = tmp.resolve("abc.txt");
         Files.write(abc, "abc".getBytes(StandardCharsets.UTF_8));
         check("SHA-256 of a known text", Safety.sha256(abc).equals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"));
-        check("version reports Java and allowed versions", call("version") == 0 && "1.4.14".equals(L("version"))
+        check("version reports Java and allowed versions", call("version") == 0 && "1.5.0".equals(L("version"))
                 && "TLSv1.3 TLSv1.2".equals(L("tls_allowed")) && L("java") != null);
         // credentials never printed
         check("password never in output", call("connect", "server=" + base, "username=tester", "password=secret", "verbose=1") == 0
@@ -962,6 +1087,9 @@ public final class SelfTest {
         }
         check("smclSafe", Out.smclSafe("{x}").equals("{c -(}x{c )-}"));
         check("csv stream: quote at buffer edge", Csv.parse(new java.io.StringReader("a\n\"" + "x".repeat(65534) + "\"\"y\"\n")).get(0, 0).equals("x".repeat(65534) + "\"y"));
+        check("system column: instanceID under its group in long format", "Submission ID".equals(CmdForm.system("meta-instanceID")) && "Submission ID".equals(CmdForm.system("instanceID")));
+        check("system column: SET-OF link", "Link to the rows of repeat group plots".equals(CmdForm.system("SET-OF-plots")));
+        check("system column: a form field is not one", CmdForm.system("hhid") == null && CmdForm.system("meta-hhid") == null);
         check("Out.n plural", Out.n(1, "file", "files").equals("1 file") && Out.n(2, "file", "files").equals("2 files"));
         check("json roundtrip", Json.write(Json.parse("{\"a\":[1,2.50,\"x\\n\"],\"b\":null,\"c\":true}")).equals("{\"a\":[1,2.50,\"x\\n\"],\"b\":null,\"c\":true}"));
 

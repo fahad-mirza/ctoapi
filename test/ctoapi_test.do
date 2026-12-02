@@ -149,7 +149,7 @@ ctoapi request POST /mock/reset, noshow
 ctoapi status
 ck "status" r(connected) == 1
 ctoapi version
-ck "version" "`r(version)'" == "1.4.14"
+ck "version" "`r(version)'" == "1.5.0"
 
 * ---------------------------------------------------------------- list
 ctoapi list forms, clear
@@ -676,6 +676,89 @@ frame rep_members: frget SubmissionDate, from(_parent)
 frame rep_members: quietly count if missing(SubmissionDate)
 ck "link: frget brings parent variables in" r(N) == 0
 
+* ---------------------------------------------------------------- one dataset for each level (bylevel)
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+ctoapi data household, clear bylevel
+local lv `"`r(levels)'"'
+ck "bylevel: the submissions and each repeat group" "`lv'" == "`c(frame)' rep_members" & r(n_levels) == 2
+frame rep_members: capture confirm variable submission_key members_no hhid age
+ck "bylevel: a repeat-group row has its submission, its number and the submission's variables" _rc == 0
+frame rep_members: capture isid submission_key members_no
+ck "bylevel: submission_key and members_no identify a row" _rc == 0
+frame rep_members: quietly count if missing(hhid) | missing(members_no) | substr(KEY, 1, strlen(submission_key)) != submission_key
+ck "bylevel: every row has its household's ID" r(N) == 0
+frame rep_members: local l : variable label members_no
+ck "bylevel: the row number is labelled" `"`l'"' == "Row number in repeat group members"
+quietly summarize _count_members
+ck "bylevel: the submissions count their rows" r(sum) == 5
+frame drop rep_members
+ctoapi data household, clear bylevel carry(hhid visit_date) nosummary
+frame rep_members: capture confirm variable hhid visit_date
+local rc1 = _rc
+frame rep_members: capture confirm variable age
+ck "bylevel carry(): only the variables named come down" `rc1' == 0 & _rc != 0
+frame drop rep_members
+* a repeat group inside a repeat group, and one beside them (the practice form fieldwork)
+ctoapi data fieldwork, clear bylevel nosummary
+ck "bylevel, nested: four levels" r(n_levels) == 4 & "`r(levels)'" == "`c(frame)' rep_members rep_assets rep_plots"
+frame rep_plots: capture isid submission_key members_no plots_no
+ck "bylevel, nested: submission, member number and plot number identify a plot" _rc == 0
+frame rep_plots: local np = _N
+frame rep_plots: quietly count if members_no != 2 | !inlist(plots_no, 1, 2) | member_name != "Member 2" | missing(deviceid)
+ck "bylevel, nested: a plot carries its member's and its submission's variables" r(N) == 0 & `np' == 10
+frame rep_assets: capture confirm variable assets_no deviceid
+local rc1 = _rc
+frame rep_assets: capture confirm variable members_no
+ck "bylevel: a repeat group beside the others stays on its own" `rc1' == 0 & _rc != 0
+frame rep_assets: ck "bylevel: submissions with no rows in a repeat group are simply absent from it" _N == 2
+quietly summarize _count_plots
+local sp = r(sum)
+quietly summarize _count_assets
+ck "bylevel, nested: the submissions count every level" `sp' == 10 & r(sum) == 2
+quietly count if _count_assets == 0
+ck "bylevel: a submission with none has a count of 0" r(N) == 3
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+ctoapi data fieldwork, clear bylevel nosummary export(dta) exportdir(`"`tmp'/bylevel"')
+local nx : word count `r(exported)'
+local fp
+foreach f in `r(exported)' {
+    if strpos(`"`f'"', "rep_plots") > 0 local fp `"`f'"'
+}
+ck "bylevel with export(dta): one file for each level" `nx' == 4
+preserve
+capture noisily use `"`fp'"', clear
+capture confirm variable submission_key members_no plots_no member_name
+ck "bylevel with export(dta): the saved plot file has the IDs and the member's variables" _rc == 0 & _N == 10
+restore
+foreach fr in rep_members rep_plots rep_assets {
+    capture frame drop `fr'
+}
+capture noisily ctoapi data household, clear bylevel format(widecsv)
+ck "bylevel reads the long format only" _rc == 198
+capture noisily ctoapi data household, clear carry(hhid)
+ck "carry() goes with bylevel" _rc == 198
+
+* ---------------------------------------------------------------- dropempty
+* (the rejected submission of the practice form has one column with nothing in it)
+ctoapi data household, clear format(submissions) review(rejected) nosummary
+local k0 = c(k)
+ctoapi data household, clear format(submissions) review(rejected) nosummary dropempty
+local kd = r(k_dropped)
+local dl `"`r(dropped)'"'
+local allfull 1
+foreach v of varlist _all {
+    quietly count if !missing(`v')
+    if r(N) == 0 local allfull 0
+}
+ck "dropempty: no entirely empty column is left, and r(dropped) lists what went" `allfull' == 1 & `kd' >= 1 & `kd' == `: word count `dl'' & c(k) == `k0' - `kd'
+capture confirm variable KEY
+ck "dropempty: KEY stays" _rc == 0
+di as txt "(dropempty on the practice data dropped `kd' column(s): `dl')"
+
 * ---------------------------------------------------------------- export()
 ctoapi data household, clear export(csv json xlsx dta) exportdir(`"`tmp'/exports"') nosummary
 local nx : word count `r(exported)'
@@ -709,6 +792,52 @@ local l : variable label age
 ck "sync: the form remembered from the first run labels the file again" `"`l'"' == "Age of respondent"
 local ff : char _dta[ctoapi_form_file]
 ck "sync: the file records its form file" strpos(`"`ff'"', "household_form.xlsx") > 0
+
+* csv from the saved copy, with SurveyCTO's own column names in the first line
+capture erase `"`tmp'/hh_sync_o.dta"'
+ctoapi sync household using `"`tmp'/hh_sync_o"', clear nosummary export(csv) exportdir(`"`tmp'/exports_o"') orignames
+local of : word 1 of `r(exported)'
+tempname oh
+file open `oh' using `"`of'"', read text
+file read `oh' oline
+file read `oh' oline2
+file close `oh'
+ck "sync export(csv) orignames: the first line has SurveyCTO's column names" strpos(`"`oline'"', "gps-Latitude") > 0 & strpos(`"`oline'"', "gps_Latitude") == 0 & strpos(`"`oline'"', "hhid") > 0
+ck "sync export(csv) orignames: the data follow on the next line" strlen(`"`macval(oline2)'"') > 0
+* an answer typed on several lines must stay one row of the csv (read the file back and count)
+local nsub = _N
+quietly count if strpos(notes, char(10)) > 0
+local nmem = r(N)
+capture frame drop _csvback
+frame create _csvback
+frame _csvback {
+    capture noisily import delimited using `"`of'"', clear varnames(1) bindquote(strict) stringcols(_all) encoding("utf-8")
+    local nback = _N
+    capture quietly count if strpos(notes, char(10)) > 0
+    local nbr = cond(_rc, -1, r(N))
+}
+frame drop _csvback
+ck "the practice data has an answer typed on several lines" `nmem' >= 1
+ck "sync export(csv) orignames: read back, one row for each submission, line breaks kept" `nback' == `nsub' & `nbr' == `nmem'
+ctoapi sync household using `"`tmp'/hh_sync_o"', clear nosummary export(csv) exportdir(`"`tmp'/exports_o2"')
+local of : word 1 of `r(exported)'
+file open `oh' using `"`of'"', read text
+file read `oh' oline
+file close `oh'
+ck "sync export(csv) without orignames: Stata's names, as before" strpos(`"`oline'"', "gps_latitude") > 0 | strpos(`"`oline'"', "gps_Latitude") > 0
+local nsub = _N
+quietly count if strpos(notes, char(10)) > 0
+local nmem = r(N)
+capture frame drop _csvback
+frame create _csvback
+frame _csvback {
+    capture noisily import delimited using `"`of'"', clear varnames(1) bindquote(strict) stringcols(_all) encoding("utf-8")
+    local nback = _N
+    capture quietly count if strpos(notes, char(10)) > 0
+    local nbr = cond(_rc, -1, r(N))
+}
+frame drop _csvback
+ck "sync export(csv): read back, one row for each submission, line breaks kept" `nback' == `nsub' & `nbr' == `nmem'
 
 * ---------------------------------------------------------------- variable names
 * the test server's form "longnames" has columns Stata cannot use as they are
@@ -840,12 +969,116 @@ local p1rc = _rc
 local p1n = r(nfiles)
 capture confirm file `"`tmp'/print_page/longnames_printable.html"'
 ck "printable copy of a form with no attached files: one page, saved as it came" `p1rc' == 0 & _rc == 0 & `p1n' == 1
+
+* ---------------------------------------------------------------- 1.5.0: more files about a form
+* SurveyCTO's own import do-file
+ctoapi form household, dotemplate saving(`"`tmp'/formfiles"')
+local tf `"`r(file)'"'
+local tn = r(nfiles)
+capture confirm file `"`tf'"'
+ck "import do-file: saved as it came" _rc == 0 & `tn' == 1 & strpos(`"`tf'"', "import_household.do") > 0
+capture noisily ctoapi form household, dotemplate saving(`"`tmp'/formfiles"')
+ck "import do-file: nothing is overwritten without replace" _rc == 602
+outck "import do-file in a language: the message names the language" "with labels in French" : ctoapi form household, dotemplate language(french) saving(`"`tmp'/formfiles"') replace
+* a language is checked against the server's own list
+outck "language(): one the form does not have is refused, with the list" "languages there: English, French" : ctoapi form household, printable language(Klingon) saving(`"`tmp'/formfiles"')
+ck "... and the return code is 198" $ct_orc == 198
+outck "language(): a form with no named languages says so" "has no named languages" : ctoapi form longnames, printable language(English) saving(`"`tmp'/formfiles"')
+ctoapi form household, printable language(French) saving(`"`tmp'/print_fr"')
+ck "printable copy in a language" "`r(language)'" == "French" & r(nfiles) == 2
+* mail-merge template: field names, question texts, or both
+ctoapi form household, mailmerge fields(names) saving(`"`tmp'/mm_names"')
+local mf `"`r(file)'"'
+capture confirm file `"`mf'"'
+ck "mail-merge template with field names only" _rc == 0
+outck "mail-merge template with question texts only: the message says so" "shown by question text" : ctoapi form household, mailmerge fields(labels) saving(`"`tmp'/mm_labels"')
+capture noisily ctoapi form household, mailmerge fields(some)
+ck "fields() takes names, labels or both" _rc == 198
+outck "fields() without mailmerge: the message names mailmerge" "fields() goes with mailmerge" : ctoapi form household, fields(names)
+* the files attached to a form
+ctoapi form household, attached saving(`"`tmp'/attached"')
+local ad = r(downloaded)
+local as = r(skipped)
+capture confirm file `"`tmp'/attached/hhlist.csv"'
+ck "attached files: downloaded into the folder" _rc == 0 & `ad' == 1 & `as' == 0
+ctoapi form household, attached saving(`"`tmp'/attached"')
+ck "attached files: a file already there is left alone" r(downloaded) == 0 & r(skipped) == 1 & r(nfiles) == 1
+ctoapi form household, attached saving(`"`tmp'/attached"') replace
+ck "attached files: replace downloads it again" r(downloaded) == 1
+ctoapi form secure_form, attached files(villages.csv) saving(`"`tmp'/attached2"')
+local ad = r(downloaded)
+local al `"`r(attached)'"'
+capture confirm file `"`tmp'/attached2/hhlist.csv"'
+ck "attached files: files() takes only the file named" `ad' == 1 & _rc != 0 & `"`al'"' == "hhlist.csv|villages.csv"
+capture noisily ctoapi form household, attached files(nosuch.csv) saving(`"`tmp'/attached"')
+ck "attached files: a name the form does not have is refused" _rc == 601
+outck "attached files: a form with none says so" "has no attached files" : ctoapi form longnames, attached saving(`"`tmp'/attached3"')
+ck "... and that is not an error" $ct_orc == 0
+capture noisily ctoapi form using `"`hf'"', attached
+ck "attached needs a form ID, not a file" _rc == 198
+capture noisily ctoapi form household, attached review
+ck "one kind of file at a time" _rc == 198
+
+* a Word file for reviewing the questionnaire, written by ctoapi itself
+ctoapi form household, review saving(`"`tmp'/review"')
+local rf `"`r(file)'"'
+local rn = r(n_rows)
+local rr `"`r(route)'"'
+capture confirm file `"`rf'"'
+ck "review document: from the form on the server" _rc == 0 & strpos(`"`rf'"', "household_review.docx") > 0 & `rn' >= 15 & "`rr'" == "api"
+capture noisily ctoapi form using `"`hf'"', review saving(`"`tmp'/review"')
+ck "review document: nothing is overwritten without replace" _rc == 602
+outck "review document: from a file, in French, with the automatic fields" "calculations and automatic fields are shown too" : ctoapi form using `"`hf'"', review all language(French) saving(`"`tmp'/review"') replace
+ctoapi form using `"`hf'"', review language(french) saving(`"`tmp'/review_fr"')
+ck "review document: the language is found whatever the capital letters" "`r(language)'" == "French" & r(n_repeats) == 2
+outck "review document: a language the form does not have" "its languages: English, French" : ctoapi form using `"`hf'"', review language(Klingon) saving(`"`tmp'/review_x"')
+ck "... is refused (198)" $ct_orc == 198
+capture noisily ctoapi form household, all
+ck "all goes with review" _rc == 198
+capture noisily ctoapi form household, review clear
+ck "review does not load a codebook, so clear is refused" _rc == 198
+
+* a do-file that labels data which did not come through ctoapi
+ctoapi form using `"`hf'"', dofile(`"`tmp'/labels.do"')
+local df `"`r(file)'"'
+local dn = r(n_fields)
+capture confirm file `"`df'"'
+ck "labelling do-file: written" _rc == 0 & `dn' >= 15 & r(n_valuelabels) >= 2
+capture noisily ctoapi form using `"`hf'"', dofile(`"`tmp'/labels.do"')
+ck "labelling do-file: nothing is overwritten without replace" _rc == 602
+* run it on data that has SurveyCTO's names and no labels from the form
+ctoapi data household, clear nosummary
+local l0 : variable label age
+capture noisily do `"`tmp'/labels.do"'
+local drc = _rc
+local l1 : variable label age
+ck "labelling do-file: runs, and labels a question" `drc' == 0 & `"`l0'"' != "Age of respondent" & `"`l1'"' == "Age of respondent"
+local vl : value label main_crop
+local t2 : label (main_crop) 2
+ck "labelling do-file: answer labels on a numbered-choice question" "`vl'" == "crop" & "`t2'" == "Rice"
+local l : variable label member_name_2
+ck "labelling do-file: a repeat copy gets its number" `"`l'"' == "Member name [2]"
+local l : variable label gps_Latitude
+ck "labelling do-file: the parts of a location" `"`l'"' == "Location (latitude)"
+local l : variable label SubmissionDate
+ck "labelling do-file: SurveyCTO's own columns" `"`l'"' == "Date and time the submission reached the server"
+capture program list _ctoapi_lab
+ck "labelling do-file: its helper program is removed afterwards" _rc != 0
+ctoapi form household, dofile(`"`tmp'/labels_fr"') language(French)
+local df `"`r(file)'"'
+capture confirm file `"`tmp'/labels_fr.do"'
+ck "labelling do-file: from the server, in French, .do added to the name" _rc == 0 & "`r(language)'" == "French" & "`r(route)'" == "api"
+
 * a server that wants the web-console login for form files
 ctoapi request POST /mock/consoleonly, query("on=1") noshow
 ctoapi form secure_form, clear nosummary
 ck "form ID: console login when the API login is refused" "`r(route)'" == "console" & r(N) == 26
 ctoapi form household, printable saving(`"`tmp'/print2"')
 ck "printable copy: website login and its security token when the API login is refused" "`r(route)'" == "console"
+ctoapi form household, dotemplate saving(`"`tmp'/formfiles2"')
+ck "import do-file: through the website login too" "`r(route)'" == "console"
+ctoapi form household, attached saving(`"`tmp'/attached4"')
+ck "attached files: through the website login too" r(downloaded) == 1 & "`r(route)'" == "console"
 ctoapi request POST /mock/consoleonly, query("on=0") noshow
 
 * ---------------------------------------------------------------- data security
@@ -972,8 +1205,8 @@ frame drop sens
 frame drop sdet
 
 * ---------------------------------------------------------------- every file and folder option, typed with ~ and \
-* (A 36th, save() of ctoapi login, needs its window: see ctoapi_login_test.do.)
-* Each of the 35 options that take a file or a folder is given the test folder written from the
+* (A 37th, save() of ctoapi login, needs its window: see ctoapi_login_test.do.)
+* Each of the 36 options that take a file or a folder is given the test folder written from the
 * home folder (~) with backslashes, e.g. ~\AppData\Local\Temp\ctoapi_test_1\key.pem, and must reach
 * the same file as the forward-slash path used everywhere else in this do-file.
 local P `"`bs'"'
@@ -1071,6 +1304,9 @@ capture ctoapi dataset delete p_ds, confirm
 capture noisily ctoapi form household, printable saving(`"`P'\p_print"')
 capture confirm file `"`tmp'/p_print/household_printable.html"'
 pck "form saving()" _rc == 0
+capture noisily ctoapi form household, dofile(`"`P'\p_labels.do"')
+capture confirm file `"`tmp'/p_labels.do"'
+pck "form dofile()" _rc == 0
 capture noisily ctoapi workflow create, name("Paths") config(`"`P'\profile.json"')
 local wid `"`r(id)'"'
 pck "workflow config()" _rc == 0 & `"`wid'"' != ""

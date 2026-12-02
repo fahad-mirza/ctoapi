@@ -1,4 +1,4 @@
-*! _ctoapi_path 1.4.14  01dec2026  Fahad Mirza
+*! _ctoapi_path 1.5.0  01dec2026  Fahad Mirza
 *! _ctoapi_path macroname "path"
 *! A file or folder path as the user typed it, made ready for use on any system: a leading ~
 *! becomes the home folder, every backslash becomes a forward slash, and a doubled slash inside

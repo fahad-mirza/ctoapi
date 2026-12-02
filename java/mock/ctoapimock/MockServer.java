@@ -699,7 +699,8 @@ public final class MockServer {
             String form = s.get(3);
             if (submissions(form) == null) return err(404, "Not found - Form does not exist");
             String base = "http://localhost:" + port + "/api/v1/forms/data/csv/" + form;
-            return text(base + "\n" + base + "/members\n", "text/plain");
+            // fieldwork also has a repeat group inside members (plots) and one beside it (assets)
+            return text(base + "\n" + base + "/members\n" + (form.equals("fieldwork") ? base + "/plots\n" + base + "/assets\n" : ""), "text/plain");
         }
         if (s.size() == 5 && s.get(1).equals("data") && s.get(2).equals("wide") && s.get(4).equals("bigform")) {
             return bigForm(s.get(3).equals("csv"));
@@ -714,11 +715,41 @@ public final class MockServer {
             List<LinkedHashMap<String, String>> rows = filtered(s.get(3), q.get("r"), null);
             if (rows == null) return err(404, "Not found - Form does not exist");
             if (s.size() == 5) {
-                if (!s.get(4).equals("members")) return err(404, "Not found - Form or repeat group does not exist");
+                boolean fw = s.get(3).equals("fieldwork");
+                String rg = s.get(4);
+                if (!rg.equals("members") && !(fw && (rg.equals("plots") || rg.equals("assets"))))
+                    return err(404, "Not found - Form or repeat group does not exist");
                 List<LinkedHashMap<String, String>> rep = new ArrayList<>();
+                if (rg.equals("plots")) {
+                    // two plots for the second member of every submission; the first member has none
+                    for (LinkedHashMap<String, String> m : rows) for (int j = 1; j <= 2; j++) {
+                        LinkedHashMap<String, String> r = new LinkedHashMap<>();
+                        r.put("plot_size", j == 1 ? "0.5" : "1.2");
+                        r.put("PARENT_KEY", m.get("KEY") + "/members[2]");
+                        r.put("KEY", m.get("KEY") + "/members[2]/plots[" + j + "]");
+                        r.put("SET-OF-plots", m.get("KEY") + "/members[2]/plots");
+                        rep.add(r);
+                    }
+                    return text(toCsv(rep, false), "text/csv");
+                }
+                if (rg.equals("assets")) {
+                    // one asset for each of the first two submissions; the others have none
+                    int n = 0;
+                    for (LinkedHashMap<String, String> m : rows) {
+                        if (++n > 2) break;
+                        LinkedHashMap<String, String> r = new LinkedHashMap<>();
+                        r.put("asset_name", n == 1 ? "Bicycle" : "Radio");
+                        r.put("PARENT_KEY", m.get("KEY"));
+                        r.put("KEY", m.get("KEY") + "/assets[1]");
+                        r.put("SET-OF-assets", m.get("KEY") + "/assets");
+                        rep.add(r);
+                    }
+                    return text(toCsv(rep, false), "text/csv");
+                }
                 for (LinkedHashMap<String, String> m : rows) {
                     for (int k = 1; k <= 2; k++) {
                         String nm = m.get("member_name_" + k);
+                        if (nm == null) nm = fw ? "Member " + k : "";
                         if (nm.isEmpty()) continue;
                         LinkedHashMap<String, String> r = new LinkedHashMap<>();
                         r.put("member_name", nm);

@@ -29,7 +29,7 @@ d KW: CAPI
 d
 d Requires: Stata version 17
 d
-d Distribution-Date: 20261129
+d Distribution-Date: 20261201
 d
 d Author: Fahad Mirza
 d
@@ -68,6 +68,7 @@ f ctoapi_sync.ado
 f ctoapi_form.ado
 f _ctoapi_summary.ado
 f _ctoapi_links.ado
+f _ctoapi_levels.ado
 f _ctoapi_export.ado
 f ctoapi_mock.ado
 f ctoapi_mock.jar

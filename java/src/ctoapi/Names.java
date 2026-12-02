@@ -113,7 +113,7 @@ final class Names {
             if (f != null) {
                 CmdForm.Match m = CmdForm.match(f, c);
                 if (m == null) {
-                    if (CmdForm.SYSTEM.containsKey(c) || c.startsWith("SET-OF-")) x.kind = "system";
+                    if (CmdForm.system(c) != null) x.kind = "system";
                     continue;
                 }
                 FormDef.Item it = m.item;

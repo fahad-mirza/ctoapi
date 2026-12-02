@@ -1,5 +1,5 @@
 {smcl}
-{* *! version 1.4.14  01dec2026}{...}
+{* *! version 1.5.0  01dec2026}{...}
 {vieweralsosee "javacall" "help javacall"}{...}
 {vieweralsosee "set httpproxy" "help netio"}{...}
 {viewerjumpto "Syntax" "ctoapi##syntax"}{...}
@@ -45,7 +45,8 @@ files, read the questionnaire, and manage server datasets, users and more
 {p 8 16 2}{cmd:ctoapi sync} {it:formid} {cmd:using} {it:file.dta} [{cmd:,} {opt rev:iew()} {opt key(file)} {opt id(varname)} {opt full} {opt clear} {it:form_options} {it:summary_options} {opt exp:ort()}]{p_end}
 {p 8 16 2}{cmd:ctoapi form} {cmd:using} {it:form.xlsx} [{cmd:,} {opt clear} {opt fr:ame(name)} {opt save(file)} {opt replace} {opt links()} {opt lev:els(#)} {opt lang:uage()} {opt nosum:mary}]{p_end}
 {p 8 16 2}{cmd:ctoapi form} {it:formid} [{cmd:,} {opt ver:sion(version)} {opt savef:orm(file.xlsx)} {it:options as above}]{p_end}
-{p 8 16 2}{cmd:ctoapi form} {it:formid}{cmd:,} {{opt print:able} [{opt rules}] | {opt mailm:erge} [{opt groupn:ames}]} [{opt savi:ng(folder)} {opt replace}]{p_end}
+{p 8 16 2}{cmd:ctoapi form} {it:formid}{cmd:,} {{opt print:able} [{opt rules} {opt lang:uage()}] | {opt mailm:erge} [{opt groupn:ames} {opt fields()}] | {opt dot:emplate} [{opt lang:uage()}] | {opt att:ached} [{opt files()}]} [{opt savi:ng(folder)} {opt replace}]{p_end}
+{p 8 16 2}{cmd:ctoapi form} {c -(}{it:formid}|{cmd:using} {it:form.xlsx}{c )-}{cmd:,} {{opt rev:iew} [{opt all}] [{opt savi:ng(folder)}] | {opt dof:ile(file.do)}} [{opt lang:uage()} {opt replace}]{p_end}
 {p 8 16 2}{cmd:ctoapi attachments} {it:mediavars} {ifin}{cmd:,} {opt form(formid)} {opt sav:ing(folder)} [{it:options}]{p_end}
 {p 8 16 2}{cmd:ctoapi rezone} [{varlist}]{cmd:,} {opt to(zone)} [{opt from(zone)} {opt suf:fix(text)} {opt replace}]{p_end}
 {p 8 16 2}{cmd:ctoapi paradata} {it:textauditvar} {ifin}{cmd:,} {opt form(formid)} {c -(}{opt clear}|{opt fr:ame(name)}|{opt sav:ing(file)}{c )-} [{it:options}]{p_end}
@@ -418,6 +419,9 @@ gte (greater or equal), lt (less than), lte (less or equal), in (one of a list){
 {synopt:{it:load_options}}{opt clear}, {opt frame()}, {opt replace}, {opt allstring}, {opt nodates}{p_end}
 {synopt:{opt link}}with {cmd:longcsv} and repeat groups: connect each repeat group's rows to the row they belong to; see {help ctoapi##form:Form definitions}{p_end}
 {synopt:{opt keepframes}}with {cmd:longcsv}: keep the repeat-group frames after the command (by default they are removed){p_end}
+{synopt:{opt bylev:el}}one dataset for each level of the form: the submissions, and each repeat group with the variables of the rows above it; see {help ctoapi##bylevel:One dataset for each level}{p_end}
+{synopt:{opt carry(varlist)}}with {opt bylevel}: bring down only these variables, not all of them{p_end}
+{synopt:{opt dropemp:ty}}drop the columns that hold nothing in any row{p_end}
 {synopt:{it:form_options}}{opt xls:form(file.xlsx)} or {opt xlsform(server)}, {opt lang:uage()}, {opt formlinks()}, {opt nolab:els}, {opt noval:uelabels}; see {help ctoapi##form:Form definitions}{p_end}
 {synopt:{opt timez:one(zone)}}add local-time copies of the times; see {help ctoapi##localtime:Local times}{p_end}
 {synopt:{it:summary_options}}{opt enum:erator(var)}, {opt resp:id(var)}, {opt tar:get(#)}, {opt short(#)}, {opt days(#)}, {opt notes}, {opt nosum:mary}; see {help ctoapi##summary:Monitoring summary}{p_end}
@@ -627,6 +631,20 @@ hyphen, the outer group first: {cmd:owns_home} in the group {cmd:dwelling}, itse
 {cmd:household}, becomes {cmd:household-dwelling-owns_home}, and {cmd:instanceID} becomes
 {cmd:meta-instanceID}. Use it for data exported with group names in the column headings. On the forms
 tested, questions inside repeat groups were not in the template, with or without {opt groupnames}.{p_end}
+{phang2}o  {opt printable} and {opt dotemplate} take {opt language(name)} for a form with more than one
+language, for example {cmd:language(Français)} or {cmd:language(中文)}. The name is checked against the
+server's own list (capital letters do not matter), and a name that is not there is refused with that list.{p_end}
+{phang2}o  {opt mailmerge} takes {opt fields()} to choose what each field shows: {cmd:fields(names)} for the
+field names, {cmd:fields(labels)} for the question texts, {cmd:fields(both)} for both (the default).{p_end}
+{phang2}o  {opt dotemplate} saves SurveyCTO's own import do-file ({cmd:import_}{it:formid}{cmd:.do}). It is
+written by SurveyCTO, not by {cmd:ctoapi}: it reads the csv file you export from the server's website,
+labels it and saves a .dta. Open it and set the two folders at its top before you run it. You do not need it
+for data downloaded with {cmd:ctoapi data}, which {opt xlsform()} labels directly.{p_end}
+{phang2}o  {opt attached} downloads the files attached to the form itself, such as a list of villages the
+form looks answers up in, or pictures it shows. {opt files(names)} takes only the files named (a name with a
+space goes in double quotes). A file that is already in the folder is left alone unless you add
+{opt replace}. These are the form's own files; the photos and recordings of interviews are downloaded with
+{help ctoapi##attachments:ctoapi attachments}.{p_end}
 {pstd}
 {cmd:r(file)} is the saved page or Word file, {cmd:r(dir)} the folder, {cmd:r(nfiles)} the number of files
 saved and {cmd:r(route)} the login that worked. Like the form definition, these come from the server's
@@ -674,11 +692,64 @@ and {cmd:_level}; each row above (a {it:parent} row) gets {cmd:_count_}{it:repea
 Copy variables down from the parent with {help frget}, e.g. {cmd:frame rep_members: frget hhid, from(_parent)}.
 
 {pstd}
+{bf:A Word file for reviewing the questionnaire.} {cmd:ctoapi form} {it:formid}{cmd:, review} (or
+{cmd:ctoapi form using} {it:form.xlsx}{cmd:, review}) writes {it:formid}{cmd:_review.docx} into
+{opt saving(folder)}. {cmd:ctoapi} writes this file itself from the form definition, so it also works without
+a server. It is one table, a row for each question: its name (with a * when an answer is required), its kind,
+the question text and hint, the answer choices, when it is asked (skip rule, also known as relevance) and
+which answers are accepted (answer check, also known as constraint). Each row is shaded by the kind of
+question (text, number, choose one, choose several, date, location, picture or file, note), groups and repeat
+groups are bands across the table with the questions inside them indented, and a legend at the top explains
+the colours. Calculations and the fields SurveyCTO fills in by itself are left out; {opt all} adds them.
+{opt language(name)} picks one of the form's languages; text in a right-to-left script (Arabic, Urdu and the
+like) is set right to left. {cmd:r(n_rows)}, {cmd:r(n_groups)} and {cmd:r(n_repeats)} count what was written.
+
+{pstd}
+{bf:A do-file that labels the data.} {cmd:ctoapi form} ...{cmd:, dofile(}{it:file.do}{cmd:)} writes a Stata
+do-file with a variable label for every question and a set of answer labels (value labels) for every list of
+numbered choices. Use it for data that did not come through {cmd:ctoapi}, such as a csv file exported from
+the server's website and read with {cmd:import delimited}: load the data, then {cmd:do} the file. It labels
+the variables it finds under SurveyCTO's column names and passes over the rest, so the same file works on the
+main data and on the data of a repeat group; numbered copies from repeat groups ({cmd:member_name_1},
+{cmd:member_name_2}) are labelled "Member name [1]", "Member name [2]". Names Stata cannot use are listed at
+the end of the file. Data downloaded with {cmd:ctoapi data} and {opt xlsform()} is labelled already and
+does not need it.
+
+{marker bylevel}{...}
+{pstd}
+{bf:One dataset for each level (long format).} A form with repeat groups has data at more than one level:
+one row for each submission, one row for each household member, one row for each plot of a member, and so on.
+{cmd:ctoapi data} {it:formid}{cmd:, clear bylevel} gives one dataset for each level: the submissions in
+memory, and each repeat group in its own frame ({cmd:rep_}{it:name}). It reads SurveyCTO's long format
+itself, so {cmd:format()} and {cmd:allrepeats} are not needed. Every repeat-group row gets{p_end}
+{phang2}o  {cmd:submission_key}: the {cmd:KEY} of the submission it belongs to;{p_end}
+{phang2}o  a row number for each level, named after the repeat group: {cmd:members_no} is the member's number
+within the submission, and a plot inside {cmd:members} has both {cmd:members_no} and {cmd:plots_no}. Together
+with {cmd:submission_key} they identify a row and let you merge any two of the datasets;{p_end}
+{phang2}o  the variables of the rows above it: a member row carries the submission's variables, a plot row
+its member's and its submission's. {opt carry(varlist)} brings down only the variables you name.{p_end}
+{pstd}
+The submissions get {cmd:_count_}{it:repeat} for every repeat group: how many rows each submission has, 0
+when it has none. Repeat groups that sit side by side (say {cmd:members} and {cmd:assets}) stay in separate
+datasets; they are never paired row by row, which would multiply the rows. A member with no plots is simply
+absent from the plots dataset. Add {opt export(dta)} to save one .dta for each level
+({it:formid}_{it:date}_{it:time}{cmd:.dta} and {it:formid}_{it:date}_{it:time}{cmd:_rep_}{it:name}{cmd:.dta}),
+or {opt export(xlsx)} for one workbook with a sheet for each. The frames stay in memory, as with {opt link}.
+{cmd:r(levels)} lists the datasets and {cmd:r(n_levels)} counts them.
+
+{pstd}
+{bf:Columns with nothing in them.} {opt dropempty} drops every column that has no value in any row, in the
+main data and in the repeat-group frames, and says which. The columns that tie rows together ({cmd:KEY} and
+the like) always stay. {cmd:r(dropped)} lists the columns dropped from the main data and {cmd:r(k_dropped)}
+counts them. Do not use it for data you will add to later, since a column that is empty today may have
+answers tomorrow; {cmd:ctoapi sync} does not offer it for that reason.
+
+{pstd}
 {bf:Repeat-group frames are removed unless you keep them.} Repeat groups loaded with {cmd:format(longcsv)} go
 into their own frames ({cmd:rep_}{it:name} by default). They are used for the summary, {opt link} and
 {opt export()}, and then removed when the command ends, so memory holds only the main data. Add
 {opt keepframes} to keep them (downloading again with {opt replace} overwrites them; {cmd:frame drop} removes
-them). {opt link} keeps them, because the links are only useful while the frames exist. {opt export(xlsx)}
+them). {opt link} and {opt bylevel} keep them, because they are only useful while the frames exist. {opt export(xlsx)}
 writes each repeat group as its own sheet before the frames are removed. {cmd:r(frames_dropped)} lists the
 frames that were removed. Frames {cmd:ctoapi} makes for its own work are always removed.
 
@@ -694,7 +765,7 @@ of the download).
 {phang2}o  {cmd:csv} and {cmd:json} are SurveyCTO's own files, exactly as the server sent them (the wide CSV and
 the wide JSON). Each needs one extra request, except JSON when the download itself was JSON.{p_end}
 {phang2}o  {cmd:xlsx} is written from the data in memory, with a second sheet listing each variable's name,
-label and type, and one sheet for each repeat-group frame. Values longer than an Excel cell can hold (32,767
+label, type and the SurveyCTO column it came from, and one sheet for each repeat-group frame. Values longer than an Excel cell can hold (32,767
 characters) are reported.{p_end}
 {phang2}o  {cmd:dta} saves the data in memory with its variable labels, value labels and characteristics (so with
 {opt xlsform()} the question labels and links are in the file), and each repeat-group frame as its own
@@ -720,6 +791,7 @@ request instead of a full download. The updated data is left in memory.
 {synopt:{opt key(file)}}the private key of an encrypted form{p_end}
 {synopt:{opt id(varname)}}the submission ID used to replace an earlier copy of the same submission; default {cmd:KEY}{p_end}
 {synopt:{opt full}}download everything again and overwrite the file{p_end}
+{synopt:{opt orig:names}}with {cmd:export(csv)}: write SurveyCTO's own column names in the first line of the csv file, not Stata's variable names{p_end}
 {synopt:{opt clear}}replace the data in memory{p_end}
 {synoptline}
 
@@ -1244,14 +1316,20 @@ not been run yet, and what cannot be done at all. It is updated with every relea
 
 {pstd}{bf:Tested}{p_end}
 
-{phang2}o  On Windows with StataNow 19.5 and Java 21: 377 automatic checks of every command against the
+{phang2}o  On Windows with StataNow 19.5 and Java 21: 443 automatic checks of every command against the
 built-in test server, with every release.{p_end}
-{phang2}o  On a real SurveyCTO server (a trial account, SurveyCTO 2.86): 95 checks. Connecting; downloads in
+{phang2}o  On a real SurveyCTO server (a trial account, SurveyCTO 2.86): 135 checks. Connecting; downloads in
 every format; {cmd:ctoapi sync}; photos and text audits, also from an encrypted form; form definitions and
 their earlier versions; a printable copy (with and without {opt rules}) and a mail-merge template (with and
 without {opt groupnames}, also on a form with a group inside a group), the saved files opened and checked;
 the printable copy both of a form with attached files and of one without; local times; time per question; comments;
 creating, filling, searching and deleting a server dataset; reading users, roles and groups.{p_end}
+{phang2}o  New in 1.5.0, on the test server and on the real server: a printable copy and SurveyCTO's import
+do-file in a chosen language (six languages on the real server, two of them written right to left); the
+mail-merge template with field names or question texts only; a form's attached files; the review document;
+the labelling do-file, run on downloaded data; {opt dropempty}. One dataset for each level ({opt bylevel}),
+with a repeat group inside a repeat group and one beside them, was checked value by value on the real server
+against two interviews entered for the purpose. Original column names in a csv export ({opt orignames}).{p_end}
 {phang2}o  Workflow profiles on that server: all eight operations (list, create, get, update, delete, attach
 to a role, detach, and asking which profile a role has), the version guard, the phone setup, and the server's
 refusals for a profile still in use and for parts the plan does not include.{p_end}
@@ -1271,8 +1349,10 @@ server only.{p_end}
 {phang2}o  Workflow profiles on a real server whose plan includes them: the web part and the phone part other
 than the setup were refused on the server tested, as its plan does not include them. Also not seen: a server
 that still uses default device configurations, and a profile that is read-only for the user.{p_end}
-{phang2}o  A printable copy or a mail-merge template for accounts that sign in through another service
-(single sign-on).{p_end}
+{phang2}o  A printable copy, a mail-merge template, SurveyCTO's import do-file or a form's attached files
+for accounts that sign in through another service (single sign-on).{p_end}
+{phang2}o  The review document opened in Microsoft Word on a Mac, and forms in languages other than the six
+tried (English, French, Hindi, Arabic, Urdu, Chinese).{p_end}
 {phang2}o  Sensor files recorded by a real phone. The statistics were checked against SurveyCTO's own test
 files, where every figure matched.{p_end}
 {phang2}o  Local times taken from the device's own clock ({opt timezone(varname)}) for interviews done on a
@@ -1387,8 +1467,12 @@ code, e.g. 200 ({cmd:request}, and any command the server refused); {cmd:r(urls)
 {cmd:r(config)} ({cmd:workflow get}); {cmd:r(n_unmatched)}, {cmd:r(n_system)} (columns SurveyCTO adds itself),
 {cmd:r(n_valuelabels)}, {cmd:r(form_route)} and {cmd:r(form_server_version)} ({opt xlsform()});
 {cmd:r(route)}, {cmd:r(server_version)}, {cmd:r(versions)} and {cmd:r(file)} ({cmd:form} with a form ID);
-{cmd:r(file)}, {cmd:r(dir)}, {cmd:r(nfiles)} and {cmd:r(route)} ({cmd:form} with {opt printable} or
-{opt mailmerge}); {cmd:r(name)}, {cmd:r(version)} and {cmd:r(editable)} ({cmd:workflow}).
+{cmd:r(file)}, {cmd:r(dir)}, {cmd:r(nfiles)}, {cmd:r(route)} and {cmd:r(language)} ({cmd:form} with
+{opt printable}, {opt mailmerge} or {opt dotemplate}); {cmd:r(downloaded)}, {cmd:r(skipped)}, {cmd:r(filelist)}
+and {cmd:r(attached)} (the saved files and all attached files, separated by |; {cmd:form} with {opt attached});
+{cmd:r(n_rows)}, {cmd:r(n_groups)} and {cmd:r(n_repeats)} ({opt review}); {cmd:r(n_fields)},
+{cmd:r(n_valuelabels)} and {cmd:r(n_skipped)} ({opt dofile()}); {cmd:r(levels)} and {cmd:r(n_levels)}
+({opt bylevel}); {cmd:r(dropped)} and {cmd:r(k_dropped)} ({opt dropempty}); {cmd:r(name)}, {cmd:r(version)} and {cmd:r(editable)} ({cmd:workflow}).
 
 
 {marker examples}{...}
@@ -1417,6 +1501,10 @@ code, e.g. 200 ({cmd:request}, and any command the server refused); {cmd:r(urls)
 {phang2}{cmd:. ctoapi form household_survey, clear}{space 8}(the form in use on the server){p_end}
 {phang2}{cmd:. ctoapi form household_survey, printable rules saving("docs")}{space 3}(a copy to print, with skip rules){p_end}
 {phang2}{cmd:. ctoapi form household_survey, mailmerge saving("docs")}{space 8}(a Word template, one page per interview){p_end}
+{phang2}{cmd:. ctoapi form household_survey, review saving("docs")}{space 11}(a Word file for reviewing the questionnaire){p_end}
+{phang2}{cmd:. ctoapi form household_survey, attached saving("docs/attached")}{space 1}(the files attached to the form){p_end}
+{phang2}{cmd:. ctoapi form household_survey, dofile("label_household.do")}{space 5}(a do-file that labels a website export){p_end}
+{phang2}{cmd:. ctoapi data household_survey, clear bylevel xlsform(server) export(dta) exportdir("data")}{space 2}(one dataset for each level){p_end}
 {phang2}{cmd:. list variable link_type parentvar childvar if parentvar != "", noobs}{p_end}
 
 {pstd}Question text as variable labels{p_end}

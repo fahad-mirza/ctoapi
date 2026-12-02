@@ -253,3 +253,32 @@ Mail-merge template of household saved: C:/project/docs/household_template.docx
 These two files come from the server's website, not from one of the 53 operations of the published API. That means SurveyCTO could change them without notice, and they need a username and password (an access token or a single sign-on account cannot fetch them).
 
 Next: [Repeat groups](05-repeat-groups.md)
+
+## More files about a form (new in 1.5.0)
+
+All of these save into `saving(folder)` and overwrite nothing unless you add `replace`.
+
+| You want | Command | What you get |
+|---|---|---|
+| A document for colleagues to review the questionnaire | `ctoapi form household, review saving("docs")` | `household_review.docx` |
+| The same from a file on your computer, no server needed | `ctoapi form using household.xlsx, review` | `household_review.docx` |
+| The lists and pictures attached to the form | `ctoapi form household, attached saving("docs/attached")` | each attached file |
+| SurveyCTO's own do-file for a website export | `ctoapi form household, dotemplate saving("docs")` | `import_household.do` |
+| A do-file that labels data you already have | `ctoapi form household, dofile("label_household.do")` | `label_household.do` |
+
+**The review document** is written by `ctoapi` itself. It is one table with a row for each question: its name (a * means an answer is required), its kind, the question and its hint, the answer choices, when it is asked and which answers are accepted. Rows are shaded by the kind of question, groups and repeat groups are bands with their questions indented, and a legend at the top explains the colours. Calculations and automatic fields are left out unless you add `all`.
+
+**Languages.** For a form with several languages, add `language()` to `review`, `dofile()`, `printable` or `dotemplate`:
+
+```stata
+ctoapi form household, review language(Français) saving("docs")
+ctoapi form household, printable rules language(中文) saving("docs")
+```
+
+Capital letters do not matter. A name the form does not have is refused, and the message lists the languages it does have. Text in a right-to-left script (Arabic, Urdu and others) is set right to left in the review document.
+
+**The mail-merge template** can show field names only, question texts only, or both: `fields(names)`, `fields(labels)`, `fields(both)`.
+
+**Attached files** are the form's own files, such as a csv list the form looks answers up in. `files(villages.csv)` takes only the one named. A file already in the folder is left alone unless you add `replace`. (Photos and recordings from interviews are a different thing: see [guide 6](06-attachments.md).)
+
+**Which do-file?** `dotemplate` is SurveyCTO's: it imports the csv you export from the website, and you set two folders at its top. `dofile()` is `ctoapi`'s: it only labels, and works on whatever data is in memory. Neither is needed for data you download with `ctoapi data ..., xlsform(server)`, which is labelled as it arrives.

@@ -1,4 +1,4 @@
-*! ctoapi_ai 1.4.14  01dec2026  Fahad Mirza
+*! ctoapi_ai 1.5.0  01dec2026  Fahad Mirza
 *! ctoapi ai submit|status|cancel ...  (batch AI transcription and translation)
 program define ctoapi_ai, rclass
     version 17

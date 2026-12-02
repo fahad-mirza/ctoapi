@@ -41,7 +41,7 @@ final class Admin {
             groups.add(Json.obj("groupId", new Json.Num("1"), "groupTitle", "The root or home group (outside all groups)", "isSharedGroup", false,
                     "permissions", Json.obj("forms", Json.obj("seeForms", true, "downloadData", true, "deleteForms", false),
                             "datasets", Json.obj("seeServerDatasets", true, "deleteServerDatasets", false))));
-            return ok(Json.obj("roleId", s.get(1), "createdBy", "", "permissions", Json.obj("forms:read", true, "datasets:read", true),
+            return ok(Json.obj("roleId", s.get(1), "createdBy", "", "createdOn", "2026-12-01T15:20:03.000Z", "permissions", Json.obj("forms:read", true, "datasets:read", true),
                     "systemPermissions", Json.obj("userManagement", Json.obj("add", true, "edit", true, "delete", false)),
                     "groupPermissions", groups));
         }

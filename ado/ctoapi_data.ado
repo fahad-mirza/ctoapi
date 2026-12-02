@@ -1,4 +1,4 @@
-*! ctoapi_data 1.4.14  01dec2026  Fahad Mirza
+*! ctoapi_data 1.5.0  01dec2026  Fahad Mirza
 *! ctoapi data formid [, format(json|widecsv|longcsv|submissions) since() review() key() ...
 *!     xlsform(form.xlsx) link enumerator() respid() target() short() days() notes export() ...]
 program define ctoapi_data, rclass
@@ -12,7 +12,7 @@ program define ctoapi_data, rclass
         XLSform(string) LANGuage(string) FORMLinks(string) NOLABels NOVALuelabels ///
         LINK NOSUMmary ENUMerator(string) RESPid(string) TARget(integer 0)    ///
         SHORT(real 15) DAYS(integer 7) NOTES EXPort(string) EXPORTDir(string) ///
-        KEEPframes TIMEZone(string)                                           ///
+        KEEPframes TIMEZone(string) BYLEVel CARRY(string) DROPEMPty           ///
         NOSYNCSUM NAMEMAP(string) NAMEFORM(string)]
     * paths may be typed with \ or /, and ~ stands for the home folder
     foreach o in key raw xlsform exportdir {
@@ -24,6 +24,15 @@ program define ctoapi_data, rclass
     if `: word count `form'' != 1 {
         di as err "give exactly one form ID"
         exit 198
+    }
+    * bylevel reads SurveyCTO's long format with its repeat groups, so it asks for both itself
+    if "`bylevel'" != "" {
+        if `"`format'"' != "" & lower(subinstr(`"`format'"', "_", "", .)) != "longcsv" {
+            di as err "bylevel reads SurveyCTO's long format, format(longcsv), so it cannot be combined with format(`format')"
+            exit 198
+        }
+        local format longcsv
+        if "`repeats'" == "" local allrepeats allrepeats
     }
     if `"`format'"' == "" local format json
     local format = lower(`"`format'"')
@@ -64,6 +73,12 @@ program define ctoapi_data, rclass
     }
     if "`link'" != "" & ("`format'" != "longcsv" | ("`repeats'" == "" & "`allrepeats'" == "")) {
         di as err "link needs format(longcsv) with allrepeats or repeats()"
+        exit 198
+    }
+    * bylevel: one dataset for each level (submissions, and each repeat group), each row with the
+    * variables of the rows above it. It needs the repeat groups, so it asks for them itself.
+    if `"`carry'"' != "" & "`bylevel'" == "" {
+        di as err "carry() goes with {bf:bylevel}: it names the variables each repeat-group row takes from the rows above it"
         exit 198
     }
     * xlsform(server): the form definition is fetched from the server (the version in use now)
@@ -201,10 +216,43 @@ program define ctoapi_data, rclass
     }
 
     * ---------------------------------------------------------------- links between repeat frames
-    if "`link'" != "" & "`frames'" != "" {
-        _ctoapi_links, main(`mainframe') frames(`frames') prefix(`rprefix')
+    if "`link'`bylevel'" != "" & "`frames'" != "" {
+        * (bylevel shows its own table, so the links table is left out unless link was asked for too)
+        _ctoapi_links, main(`mainframe') frames(`frames') prefix(`rprefix') `=cond("`link'" == "", "noshow", "")'
         return local links `"`r(links)'"'
         return scalar N_orphans = r(N_orphans)
+    }
+    * ---------------------------------------------------------------- one dataset for each level
+    if "`bylevel'" != "" & `N' > 0 {
+        _ctoapi_levels, main(`mainframe') frames(`frames') prefix(`rprefix') carry(`carry') links(`return(links)')
+        return local levels `"`r(levels)'"'
+        return scalar n_levels = r(n_levels)
+    }
+
+    * ---------------------------------------------------------------- columns with nothing in them
+    if "`dropempty'" != "" & `N' > 0 {
+        local alldropped
+        foreach fr in `mainframe' `frames' {
+            frame `fr' {
+                local gone
+                foreach v of varlist _all {
+                    * the columns that tie rows together stay, whatever they hold
+                    if inlist("`v'", "KEY", "PARENT_KEY", "_parent", "_level", "submission_key") continue
+                    quietly count if !missing(`v')
+                    if r(N) == 0 local gone `gone' `v'
+                }
+                if "`gone'" != "" drop `gone'
+                local ng : word count `gone'
+                if `ng' > 0 {
+                    di as txt "{p 0 4 2}(" as res `ng' as txt " entirely empty column" cond(`ng' == 1, "", "s") ///
+                        cond("`fr'" == "`mainframe'", "", " of frame `fr'") " dropped: " as res "`gone'" as txt "){p_end}"
+                }
+                if "`fr'" == "`mainframe'" {
+                    return local dropped "`gone'"
+                    return scalar k_dropped = `ng'
+                }
+            }
+        }
     }
 
     * ---------------------------------------------------------------- notes for the record
@@ -230,7 +278,7 @@ program define ctoapi_data, rclass
 
     * ---------------------------------------------------------------- monitoring summary
     if `N' > 0 & "`nosyncsum'" == "" {
-        local fkeep = cond("`keepframes'`link'" != "", "kept", "dropped")
+        local fkeep = cond("`keepframes'`link'`bylevel'" != "", "kept", "dropped")
         local sargs form(`form') review(`review') target(`target') short(`short') days(`days') ///
             frames(`frames') fstate(`fkeep') bytes(`bytes') seconds(`secs') waited(`waited') compressed(`comp')
         if "`epoch'" != "0" local sargs `"`sargs' sincetxt(`sincetxt')"'
@@ -258,8 +306,8 @@ program define ctoapi_data, rclass
     }
 
     * ---------------------------------------------------------------- repeat frames: dropped unless asked to keep
-    * (link keeps them: the links are only useful while the frames exist)
-    if "`frames'" != "" & "`keepframes'" == "" & "`link'" == "" {
+    * (link and bylevel keep them: the links and the level datasets are only useful while the frames exist)
+    if "`frames'" != "" & "`keepframes'" == "" & "`link'" == "" & "`bylevel'" == "" {
         foreach fr of local frames {
             capture frame drop `fr'
         }

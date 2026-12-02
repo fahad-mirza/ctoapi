@@ -1,10 +1,10 @@
-*! _ctoapi_export 1.4.14  01dec2026  Fahad Mirza
+*! _ctoapi_export 1.5.0  01dec2026  Fahad Mirza
 *! export(csv json xlsx dta) for ctoapi data / sync: CSV and JSON exactly as the server sends
 *! them, Excel and .dta written from the data just loaded (repeat-group frames as extra sheets).
 program define _ctoapi_export, rclass
     version 17
     syntax, FORM(string) WHAT(string) MAIN(name) [DIR(string) XARGS(string asis) ///
-        RAWJSON(string) FRAMES(string) STAMP(string) LOCALcsv]
+        RAWJSON(string) FRAMES(string) STAMP(string) LOCALcsv ORIGnames]
 
     local what = lower(`"`what'"')
     foreach w of local what {
@@ -35,8 +35,18 @@ program define _ctoapi_export, rclass
             _ctoapi_jcall data `xargs' "format=json" `"raw=`stem'.json"' "rawonly=1"
             local files `"`files' "`stem'.json""'
         }
+        else if "`w'" == "csv" & "`localcsv'" != "" & "`orignames'" != "" {
+            * the first line holds SurveyCTO's own column names (a renamed variable remembers its column)
+            tempfile body
+            frame `main' {
+                quietly export delimited using `"`body'"', novarnames replace quote
+                mata: _ctoapi_csvhead(st_local("body"), st_local("stem") + ".csv")
+            }
+            local files `"`files' "`stem'.csv""'
+        }
         else if "`w'" == "csv" & "`localcsv'" != "" {
-            frame `main': quietly export delimited using `"`stem'.csv"', replace
+            * quote: every text in double quotes, so an answer typed on several lines stays one row
+            frame `main': quietly export delimited using `"`stem'.csv"', replace quote
             local files `"`files' "`stem'.csv""'
         }
         else if "`w'" == "csv" {
@@ -80,14 +90,17 @@ program define _ctoapi_export, rclass
                 quietly generate variable = ""
                 quietly generate label = ""
                 quietly generate type = ""
+                quietly generate surveycto_column = ""
                 local j 0
                 foreach v of local vars {
                     local ++j
                     frame `main': local lb : variable label `v'
                     frame `main': local ty : type `v'
+                    frame `main': local oc : char `v'[ctoapi_column]
                     quietly replace variable = "`v'" in `j'
                     quietly replace label = `"`lb'"' in `j'
                     quietly replace type = "`ty'" in `j'
+                    quietly replace surveycto_column = `"`oc'"' in `j'
                 }
                 quietly export excel using `"`x'"', firstrow(variables) sheet("variables") sheetmodify
             }
@@ -123,4 +136,34 @@ program define _ctoapi_longcells
         quietly count if strlen(`v') > 32767
         if r(N) > 0 di as txt "note: export(xlsx): " r(N) " value" cond(r(N) == 1, "", "s") " of `v' " cond(r(N) == 1, "is", "are") " longer than an Excel cell holds (32,767 characters) and will be cut"
     }
+end
+
+version 17
+mata:
+// Writes out = one line of column names + the lines of body (a csv file written without names).
+// A column's name is the SurveyCTO column the variable came from (its characteristic ctoapi_column),
+// or the variable's own name when it was not renamed. Uses the data in the current frame.
+void _ctoapi_csvhead(string scalar body, string scalar out)
+{
+    real scalar j, n, fo, fi
+    string scalar h, nm, q
+    string matrix b
+
+    q = char(34)
+    n = st_nvar()
+    h = ""
+    for (j = 1; j <= n; j++) {
+        nm = st_global(st_varname(j) + "[ctoapi_column]")
+        if (nm == "") nm = st_varname(j)
+        if (strpos(nm, q) | strpos(nm, ",")) nm = q + subinstr(nm, q, q + q) + q
+        h = h + (j > 1 ? "," : "") + nm
+    }
+    if (fileexists(out)) unlink(out)
+    fo = fopen(out, "w")
+    fput(fo, h)
+    fi = fopen(body, "r")
+    while ((b = fread(fi, 1048576)) != J(0, 0, "")) fwrite(fo, b)
+    fclose(fi)
+    fclose(fo)
+}
 end
